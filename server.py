@@ -6,18 +6,19 @@ from fastapi.responses import FileResponse
 
 app = FastAPI()
 
+# static 폴더 정적 파일 서빙
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 players = {}
 connections = {}
-# 현재 방에서 재생 중인 유튜브 영상 ID 저장
-current_youtube_id = None
+current_youtube_id = None  # 현재 방에서 재생 중인 유튜브 영상 ID
 
 @app.get("/")
 async def get_index():
     return FileResponse("static/index.html")
 
 async def broadcast(message: dict):
+    """접속한 모든 클라이언트에게 메시지 브로드캐스트"""
     data = json.dumps(message)
     for connection in list(connections.values()):
         try:
@@ -45,7 +46,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     "name": name,
                     "x": 400,
                     "y": 300,
-                    "dir": 0,
+                    "dir": 0,       # 0: 아래, 1: 위, 2: 왼쪽, 3: 오른쪽
                     "moving": False,
                     "chat": ""
                 }
@@ -56,6 +57,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     "players": players,
                     "youtube_id": current_youtube_id
                 }))
+                # 다른 유저들에게 신규 입장 알림
                 await broadcast({
                     "type": "player_joined",
                     "player": players[player_id]
@@ -88,7 +90,6 @@ async def websocket_endpoint(websocket: WebSocket):
                         })
 
             elif msg_type == "youtube":
-                # 유튜브 링크 변경 시 모든 유저에게 전파
                 video_id = data.get("video_id")
                 current_youtube_id = video_id
                 sender_name = players[player_id]["name"] if player_id in players else "누군가"
