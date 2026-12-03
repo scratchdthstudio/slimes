@@ -85,10 +85,7 @@
             width: 260px;
             color: white;
         }
-        #yt-controls {
-            display: flex;
-            gap: 4px;
-        }
+        #yt-controls { display: flex; gap: 4px; }
         #yt-url-input {
             flex: 1;
             padding: 5px 8px;
@@ -126,11 +123,17 @@
             background: #000;
         }
 
-        /* 상단 좌측 사운드 토글 */
-        #sound-toggle {
+        /* 상단 좌측 사운드 토글 및 조작 안내 */
+        #top-left-ui {
             position: absolute;
             top: 12px;
             left: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            z-index: 10;
+        }
+        #sound-toggle {
             background: rgba(30, 39, 46, 0.85);
             color: white;
             border: 1px solid rgba(255, 255, 255, 0.2);
@@ -138,7 +141,15 @@
             border-radius: 20px;
             font-size: 12px;
             cursor: pointer;
-            z-index: 10;
+            width: fit-content;
+        }
+        #controls-guide {
+            background: rgba(0, 0, 0, 0.55);
+            color: #f5f6fa;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            line-height: 1.5;
         }
 
         /* 하단 채팅창 */
@@ -171,8 +182,14 @@
 <div id="game-container">
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
-    <!-- 효과음 ON/OFF 버튼 -->
-    <button id="sound-toggle" style="display: none;">🔊 효과음 켜짐</button>
+    <!-- 좌측 상단 UI -->
+    <div id="top-left-ui" style="display: none;">
+        <button id="sound-toggle">🔊 효과음 켜짐</button>
+        <div id="controls-guide">
+            <b>이동:</b> 방향키 / WASD &nbsp;|&nbsp; <b>채팅:</b> Enter<br>
+            <b>땅 파기:</b> Shift 꾹 누르기 &nbsp;|&nbsp; <b>먹기:</b> Space
+        </div>
+    </div>
 
     <!-- 유튜브 주크박스 패널 -->
     <div id="youtube-panel" style="display: none;">
@@ -199,7 +216,7 @@
 
     <!-- 하단 채팅창 -->
     <div id="chat-bar" style="display: none;">
-        <input type="text" id="chat-input" placeholder="Enter를 눌러 채팅 입력... (이동: 방향키 또는 WASD)" maxlength="40">
+        <input type="text" id="chat-input" placeholder="Enter를 눌러 채팅 입력..." maxlength="40">
     </div>
 </div>
 
@@ -207,16 +224,21 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
+    // 스프라이트 이미지 로드
     const slimeImg = new Image();
     slimeImg.src = "/static/Sprite-0003-Sheet.png";
+
+    const foodImg = new Image();
+    foodImg.src = "/static/Sprite-0004.png";
 
     let ws = null;
     let myId = null;
     let players = {};
+    let foods = {};
     const keys = {};
 
     // ==========================================
-    // 1. Web Audio API 신디사이저 효과음 시스템
+    // 1. Web Audio API 슬라임 전용 효과음 시스템
     // ==========================================
     let audioCtx = null;
     let soundEnabled = true;
@@ -230,21 +252,99 @@
         }
     }
 
-    function playBounceSound() {
+    // 말랑말랑하고 볼륨감 있는 슬라임 이동 소리 ("뽀잉~")
+    function playSlimeMoveSound(isBoosted = false) {
         if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(140, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(320, audioCtx.currentTime + 0.09);
 
-        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+        // 삼각파로 젤리처럼 부드럽고 통통 튀는 음색 구현
+        osc.type = "triangle";
+        const baseFreq = isBoosted ? 220 : 165;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.1, now + 0.06);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.14);
+
+        // 볼륨을 0.28로 크게 상향
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.28, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
 
         osc.connect(gain);
         gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.09);
+        osc.start(now);
+        osc.stop(now + 0.15);
+    }
+
+    // 땅 파는 소리 ("사각사각 / 푹!")
+    function playDigSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        // 화이트 노이즈로 흙 파는 질감 생성
+        const bufferSize = audioCtx.sampleRate * 0.09;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(650, now);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+    }
+
+    // 먹이 발굴 완료 소리 ("뿅!")
+    function playPopSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(350, now);
+        osc.frequency.exponentialRampToValueAtTime(750, now + 0.12);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+    }
+
+    // 먹이 먹기 & 스피드 업 팡파르 ("냠! 띠리링~")
+    function playEatBoostSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // 도-미-솔-높은도
+        notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            const startTime = audioCtx.currentTime + idx * 0.055;
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.24, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.18);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.18);
+        });
     }
 
     function playChatSound() {
@@ -255,7 +355,7 @@
         osc.frequency.setValueAtTime(520, audioCtx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(780, audioCtx.currentTime + 0.08);
 
-        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
 
         osc.connect(gain);
@@ -274,7 +374,7 @@
             const startTime = audioCtx.currentTime + idx * 0.07;
             osc.frequency.setValueAtTime(freq, startTime);
 
-            gain.gain.setValueAtTime(0.1, startTime);
+            gain.gain.setValueAtTime(0.15, startTime);
             gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.18);
 
             osc.connect(gain);
@@ -291,31 +391,107 @@
     });
 
     // ==========================================
-    // 2. 이동 파티클 시스템
+    // 2. 파티클 및 이펙트 시스템 (이동 / 땅파기 / 먹기)
     // ==========================================
     const particles = [];
+    const shockwaves = []; // 먹이 먹을 때 퍼지는 원형 이펙트
 
-    function spawnMoveParticles(x, y) {
-        const colors = ["#dcedc8", "#ffffff", "#aed581", "#f1f8e9"];
-        for (let i = 0; i < 4; i++) {
+    // 기본 이동 먼지 파티클
+    function spawnMoveParticles(x, y, isBoosted = false) {
+        const colors = isBoosted
+            ? ["#fff200", "#fffa65", "#ffffff", "#ffaf40"] // 부스트 시 황금 파티클
+            : ["#dcedc8", "#ffffff", "#aed581", "#f1f8e9"];
+        const count = isBoosted ? 6 : 4;
+        for (let i = 0; i < count; i++) {
             particles.push({
-                x: x + (Math.random() - 0.5) * 16,
+                x: x + (Math.random() - 0.5) * 18,
                 y: y + 14 + (Math.random() - 0.5) * 6,
-                vx: (Math.random() - 0.5) * 2.2,
-                vy: -Math.random() * 1.5 - 0.4,
+                vx: (Math.random() - 0.5) * 2.5,
+                vy: -Math.random() * 1.6 - 0.4,
                 size: Math.random() * 4 + 2.5,
                 alpha: 1.0,
+                decay: 0.035,
                 color: colors[Math.floor(Math.random() * colors.length)]
             });
         }
     }
 
-    function updateAndDrawParticles() {
+    // Shift 땅 파기 파티클 (흙과 풀잎이 사방으로 튀어오름)
+    function spawnDigParticles(x, y) {
+        const colors = ["#8d6e63", "#6d4c41", "#a1887f", "#78b159", "#aed581"];
+        for (let i = 0; i < 6; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 3.2 + 1.2;
+            particles.push({
+                x: x + Math.cos(angle) * 12,
+                y: y + 10 + Math.sin(angle) * 8,
+                vx: Math.cos(angle) * speed,
+                vy: -Math.random() * 3.5 - 1.5, // 위로 솟구침
+                gravity: 0.22,                   // 중력 적용으로 포물선 낙하
+                size: Math.random() * 4.5 + 3,
+                alpha: 1.0,
+                decay: 0.03,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+    }
+
+    // Space 먹이 먹기 이펙트 (황금빛 별가루 + 충격파 링)
+    function spawnEatParticles(x, y) {
+        const colors = ["#ffd32a", "#ffa801", "#ffdd59", "#ffffff", "#ff5e57"];
+        for (let i = 0; i < 24; i++) {
+            const angle = (Math.PI * 2 / 24) * i + Math.random() * 0.2;
+            const speed = Math.random() * 4.5 + 1.5;
+            particles.push({
+                x: x,
+                y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 1.0,
+                gravity: 0.05,
+                size: Math.random() * 5 + 3,
+                alpha: 1.0,
+                decay: 0.025,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+        // 퍼져나가는 빛의 파동 추가
+        shockwaves.push({
+            x: x,
+            y: y,
+            radius: 8,
+            maxRadius: 65,
+            alpha: 0.95,
+            color: "#ffd32a"
+        });
+    }
+
+    function updateAndDrawEffects() {
+        // 1. 충격파 링 렌더링
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const sw = shockwaves[i];
+            sw.radius += 3.5;
+            sw.alpha -= 0.045;
+            if (sw.alpha <= 0) {
+                shockwaves.splice(i, 1);
+                continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = sw.alpha;
+            ctx.strokeStyle = sw.color;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 2. 파티클 렌더링
         for (let i = particles.length - 1; i >= 0; i--) {
             const pt = particles[i];
             pt.x += pt.vx;
             pt.y += pt.vy;
-            pt.alpha -= 0.035;
+            if (pt.gravity) pt.vy += pt.gravity;
+            pt.alpha -= pt.decay;
             pt.size *= 0.96;
 
             if (pt.alpha <= 0) {
@@ -400,6 +576,7 @@
     const chatBar = document.getElementById("chat-bar");
     const chatInput = document.getElementById("chat-input");
     const youtubePanel = document.getElementById("youtube-panel");
+    const topLeftUi = document.getElementById("top-left-ui");
 
     function joinGame() {
         initAudio();
@@ -412,7 +589,7 @@
             loginOverlay.style.display = "none";
             chatBar.style.display = "flex";
             youtubePanel.style.display = "flex";
-            soundToggleBtn.style.display = "block";
+            topLeftUi.style.display = "flex";
             playJoinSound();
         };
 
@@ -422,6 +599,7 @@
             if (data.type === "init") {
                 myId = data.id;
                 players = data.players;
+                foods = data.foods || {};
                 if (data.youtube_id) {
                     setYoutubeVideo(data.youtube_id);
                 }
@@ -434,7 +612,16 @@
                     players[data.id].y = data.y;
                     players[data.id].dir = data.dir;
                     players[data.id].moving = data.moving;
+                    players[data.id].digging = data.digging;
+                    players[data.id].boosted = data.boosted;
                 }
+            } else if (data.type === "food_spawned") {
+                foods[data.food.id] = data.food;
+                playPopSound();
+            } else if (data.type === "food_eaten") {
+                delete foods[data.food_id];
+                spawnEatParticles(data.x, data.y);
+                playEatBoostSound();
             } else if (data.type === "player_chat") {
                 if (players[data.id]) {
                     players[data.id].chat = data.text;
@@ -455,8 +642,39 @@
     });
 
     // ==========================================
-    // 5. 물리 키 코드(e.code) 기반 입력 처리
+    // 5. 입력 처리 (이동, Shift 땅파기, Space 먹기)
     // ==========================================
+    let digProgress = 0;       // 땅 파기 진행도 (0 ~ 100)
+    let lastDigEffect = 0;     // 땅 파기 파티클/사운드 주기
+    let speedBoostUntil = 0;   // 스피드 버프 만료 타임스탬프
+
+    function tryEatFood() {
+        if (!myId || !players[myId]) return;
+        const me = players[myId];
+
+        // 내 슬라임 반경 45px 이내에 있는 가장 가까운 먹이 탐색
+        let closestFoodId = null;
+        let minDist = 45;
+
+        for (const id in foods) {
+            const f = foods[id];
+            const dist = Math.hypot(me.x - f.x, me.y - f.y);
+            if (dist <= minDist) {
+                minDist = dist;
+                closestFoodId = id;
+            }
+        }
+
+        if (closestFoodId && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+                type: "eat_food",
+                food_id: closestFoodId
+            }));
+            // 7초간 이동속도 버프 부여
+            speedBoostUntil = Date.now() + 7000;
+        }
+    }
+
     window.addEventListener("keydown", (e) => {
         if (document.activeElement === chatInput) {
             if (e.key === "Enter") {
@@ -484,9 +702,15 @@
             return;
         }
 
-        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
             e.preventDefault();
         }
+
+        // 스페이스바를 처음 눌렀을 때 먹이 섭취 시도
+        if (e.code === "Space" && !keys["Space"] && loginOverlay.style.display === "none") {
+            tryEatFood();
+        }
+
         keys[e.code] = true;
     });
 
@@ -499,49 +723,87 @@
     });
 
     // ==========================================
-    // 6. 게임 업데이트 및 렌더링
+    // 6. 게임 업데이트 로직
     // ==========================================
     let lastSent = 0;
     function update() {
         if (!myId || !players[myId]) return;
 
         const me = players[myId];
-        const speed = 3.2;
+        const now = Date.now();
+        const isBoosted = now < speedBoostUntil;
+        me.boosted = isBoosted;
+
+        // Shift 키 꾹 눌러서 땅 파기 판정
+        const isDigging = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
+        me.digging = isDigging;
+
         let dx = 0;
         let dy = 0;
+        let isMoving = false;
 
-        if (keys["ArrowDown"] || keys["KeyS"]) { dy += 1; me.dir = 0; }
-        if (keys["ArrowUp"] || keys["KeyW"]) { dy -= 1; me.dir = 1; }
-        if (keys["ArrowLeft"] || keys["KeyA"]) { dx -= 1; me.dir = 2; }
-        if (keys["ArrowRight"] || keys["KeyD"]) { dx += 1; me.dir = 3; }
+        if (isDigging) {
+            // 땅을 파는 동안은 이동하지 않고 제자리에서 찌그러짐
+            digProgress += 1.5; // 약 1.1초면 100% 달성
+            if (now - lastDigEffect > 180) {
+                spawnDigParticles(me.x, me.y);
+                playDigSound();
+                lastDigEffect = now;
+            }
 
-        const isMoving = (dx !== 0 || dy !== 0);
+            if (digProgress >= 100) {
+                digProgress = 0;
+                // 슬라임 발밑에 먹이 생성 요청
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: "spawn_food",
+                        x: me.x,
+                        y: me.y + 18
+                    }));
+                }
+            }
+        } else {
+            digProgress = 0;
 
-        if (isMoving) {
-            const length = Math.hypot(dx, dy);
-            me.x += (dx / length) * speed;
-            me.y += (dy / length) * speed;
+            if (keys["ArrowDown"] || keys["KeyS"]) { dy += 1; me.dir = 0; }
+            if (keys["ArrowUp"] || keys["KeyW"]) { dy -= 1; me.dir = 1; }
+            if (keys["ArrowLeft"] || keys["KeyA"]) { dx -= 1; me.dir = 2; }
+            if (keys["ArrowRight"] || keys["KeyD"]) { dx += 1; me.dir = 3; }
 
-            me.x = Math.max(30, Math.min(canvas.width - 30, me.x));
-            me.y = Math.max(40, Math.min(canvas.height - 30, me.y));
+            isMoving = (dx !== 0 || dy !== 0);
+
+            if (isMoving) {
+                const currentSpeed = isBoosted ? 5.5 : 3.2; // 버프 시 속도 1.7배 증가
+                const length = Math.hypot(dx, dy);
+                me.x += (dx / length) * currentSpeed;
+                me.y += (dy / length) * currentSpeed;
+
+                me.x = Math.max(30, Math.min(canvas.width - 30, me.x));
+                me.y = Math.max(40, Math.min(canvas.height - 30, me.y));
+            }
         }
 
-        const now = Date.now();
-        if ((isMoving || me.moving !== isMoving) && now - lastSent > 33) {
+        if ((isMoving || isDigging || me.moving !== isMoving || me.lastDigging !== isDigging) && now - lastSent > 33) {
             me.moving = isMoving;
+            me.lastDigging = isDigging;
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "move",
                     x: me.x,
                     y: me.y,
                     dir: me.dir,
-                    moving: me.moving
+                    moving: me.moving,
+                    digging: me.digging,
+                    boosted: me.boosted
                 }));
             }
             lastSent = now;
         }
     }
 
+    // ==========================================
+    // 7. 배경, 먹이, 플레이어 렌더링
+    // ==========================================
     function drawBackground() {
         ctx.fillStyle = "#78b159";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -557,6 +819,45 @@
                 ctx.fillStyle = "#ffffff";
                 ctx.fillRect(item.x - 2, item.y, 2, 5);
                 ctx.fillRect(item.x + 5, item.y, 2, 5);
+            }
+        }
+    }
+
+    function drawFoods() {
+        const now = Date.now();
+        const me = myId ? players[myId] : null;
+
+        for (const id in foods) {
+            const f = foods[id];
+            // 위아래로 살짝 둥실거리는 연출
+            const bobY = Math.sin(now / 200) * 2.5;
+
+            // 바닥 그림자
+            ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+            ctx.beginPath();
+            ctx.ellipse(f.x, f.y + 10, 12, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (foodImg.complete && foodImg.naturalWidth > 0) {
+                const w = 28;
+                const h = 28;
+                ctx.drawImage(foodImg, f.x - w / 2, f.y - h / 2 + bobY, w, h);
+            } else {
+                // 이미지 로딩 전 대체 도형
+                ctx.fillStyle = "#ffd32a";
+                ctx.beginPath();
+                ctx.arc(f.x, f.y + bobY, 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 내 슬라임이 먹이 근처에 다가가면 [Space] 힌트 표시
+            if (me && Math.hypot(me.x - f.x, me.y - f.y) <= 45) {
+                ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+                ctx.fillRect(f.x - 32, f.y - 32, 64, 16);
+                ctx.fillStyle = "#ffd32a";
+                ctx.fillText("[Space] 먹기", f.x, f.y - 20);
             }
         }
     }
@@ -581,58 +882,94 @@
             ctx.ellipse(p.x, p.y + baseH * 0.35, baseW * 0.38, baseH * 0.15, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // 2. 방향 프레임 유지 및 스쿼시(찌그러짐) 애니메이션
-            const animStep = Math.floor(now / 150) % 2;
-            const frameIndex = p.dir || 0; // 항상 바라보는 방향(0:앞, 1:뒤, 2:좌, 3:우) 유지
+            // 2. 스피드 버프 상태일 때 황금 오라 효과
+            if (p.boosted) {
+                ctx.save();
+                ctx.strokeStyle = "rgba(255, 211, 42, 0.8)";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y + baseH * 0.25, baseW * 0.48 + Math.sin(now / 80) * 3, baseH * 0.2, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
 
+            // 3. 상태별 프레임 및 애니메이션 결정
+            const animSpeed = p.boosted ? 105 : 150;
+            const animStep = Math.floor(now / animSpeed) % 2;
+            let frameIndex = p.dir || 0;
             let drawW = baseW;
             let drawH = baseH;
             let offsetY = 0;
 
-            if (p.moving) {
-                if (animStep === 1) {
-                    // 바라보는 방향 그대로 가로로 넓어지고 세로로 납작해짐
-                    drawW = baseW * 1.16;
-                    drawH = baseH * 0.82;
-                    offsetY = baseH * 0.09;
-                } else {
-                    // 위로 통 튀어오름
-                    offsetY = -4;
-                }
+            if (p.digging) {
+                // Shift 꾹 누를 때: 스프라이트 시트의 원래 찌그러진 프레임(4번) 사용 + 미세 진동
+                frameIndex = 4;
+                const shakeX = Math.sin(now / 30) * 2.5;
+                ctx.drawImage(
+                    slimeImg,
+                    frameIndex * frameW, 0, frameW, frameH,
+                    p.x - drawW / 2 + shakeX, p.y - drawH / 2 + 4, drawW, drawH
+                );
 
-                // 파티클 및 효과음 트리거
-                if (p.lastAnimStep !== animStep) {
-                    p.lastAnimStep = animStep;
-                    if (animStep === 0) {
-                        spawnMoveParticles(p.x, p.y);
-                        if (p.id === myId) {
-                            playBounceSound();
-                        }
-                    }
+                // 내 캐릭터일 경우 땅 파기 진행 게이지 바 표시
+                if (p.id === myId) {
+                    const barW = 44;
+                    const barH = 6;
+                    ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+                    ctx.fillRect(p.x - barW / 2, p.y + baseH * 0.45, barW, barH);
+                    ctx.fillStyle = "#ffd32a";
+                    ctx.fillRect(p.x - barW / 2, p.y + baseH * 0.45, barW * (digProgress / 100), barH);
                 }
             } else {
-                p.lastAnimStep = -1;
+                // 일반 이동 및 대기 상태 (방향 프레임 유지)
+                if (p.moving) {
+                    if (animStep === 1) {
+                        drawW = baseW * 1.16;
+                        drawH = baseH * 0.82;
+                        offsetY = baseH * 0.09;
+                    } else {
+                        offsetY = -4;
+                    }
+
+                    if (p.lastAnimStep !== animStep) {
+                        p.lastAnimStep = animStep;
+                        if (animStep === 0) {
+                            spawnMoveParticles(p.x, p.y, p.boosted);
+                            if (p.id === myId) {
+                                playSlimeMoveSound(p.boosted);
+                            }
+                        }
+                    }
+                } else {
+                    p.lastAnimStep = -1;
+                }
+
+                // 다른 유저가 땅 파는 파티클 동기화
+                if (p.id !== myId && p.digging && Math.random() < 0.25) {
+                    spawnDigParticles(p.x, p.y);
+                }
+
+                ctx.drawImage(
+                    slimeImg,
+                    frameIndex * frameW, 0, frameW, frameH,
+                    p.x - drawW / 2, p.y - drawH / 2 + offsetY, drawW, drawH
+                );
             }
 
-            ctx.drawImage(
-                slimeImg,
-                frameIndex * frameW, 0, frameW, frameH,
-                p.x - drawW / 2, p.y - drawH / 2 + offsetY, drawW, drawH
-            );
-
-            // 3. 이름표
+            // 4. 이름표
             ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
             ctx.textAlign = "center";
             const nameY = p.y - baseH / 2 - 8;
 
-            const nameWidth = ctx.measureText(p.name).width + 10;
+            const displayName = p.boosted ? `⚡${p.name}` : p.name;
+            const nameWidth = ctx.measureText(displayName).width + 10;
             ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
             ctx.fillRect(p.x - nameWidth / 2, nameY - 13, nameWidth, 17);
 
-            ctx.fillStyle = (p.id === myId) ? "#a3cb38" : "#ffffff";
-            ctx.fillText(p.name, p.x, nameY);
+            ctx.fillStyle = p.boosted ? "#ffd32a" : ((p.id === myId) ? "#a3cb38" : "#ffffff");
+            ctx.fillText(displayName, p.x, nameY);
 
-            // 4. 채팅 말풍선
+            // 5. 채팅 말풍선
             if (p.chat && p.chatExpire && now < p.chatExpire) {
                 ctx.font = "14px 'Malgun Gothic', sans-serif";
                 const textWidth = ctx.measureText(p.chat).width;
@@ -665,7 +1002,8 @@
     function gameLoop() {
         update();
         drawBackground();
-        updateAndDrawParticles();
+        drawFoods();
+        updateAndDrawEffects();
         drawPlayers();
         requestAnimationFrame(gameLoop);
     }
