@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>슬라임 멀티플레이 광장</title>
+    <title>슬라임 멀티플레이 농장 광장</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
         body {
@@ -123,7 +123,7 @@
             background: #000;
         }
 
-        /* 상단 좌측 사운드 토글 및 조작 안내 */
+        /* 상단 좌측 사운드 토글 및 지형/조작 안내 */
         #top-left-ui {
             position: absolute;
             top: 12px;
@@ -144,12 +144,16 @@
             width: fit-content;
         }
         #controls-guide {
-            background: rgba(0, 0, 0, 0.55);
+            background: rgba(0, 0, 0, 0.6);
             color: #f5f6fa;
-            padding: 6px 10px;
+            padding: 7px 11px;
             border-radius: 6px;
             font-size: 11px;
             line-height: 1.5;
+        }
+        #terrain-badge {
+            color: #a3cb38;
+            font-weight: bold;
         }
 
         /* 하단 채팅창 */
@@ -187,7 +191,8 @@
         <button id="sound-toggle">🔊 효과음 켜짐</button>
         <div id="controls-guide">
             <b>이동:</b> 방향키 / WASD &nbsp;|&nbsp; <b>채팅:</b> Enter<br>
-            <b>땅 파기:</b> Shift 꾹 누르기 &nbsp;|&nbsp; <b>먹기:</b> Space
+            <b>밭 만들기:</b> Shift 꾹 (평지·약간 높은 평지만 가능)<br>
+            <b>현재 지형:</b> <span id="terrain-badge">평지</span>
         </div>
     </div>
 
@@ -207,7 +212,7 @@
     <!-- 입장 화면 -->
     <div id="login-overlay">
         <div id="login-box">
-            <h2>슬라임 월드 입장</h2>
+            <h2>슬라임 농장 월드 입장</h2>
             <input type="text" id="nickname-input" placeholder="이름을 입력하세요 (최대 12자)" maxlength="12" autofocus>
             <br>
             <button id="join-btn">입장하기</button>
@@ -224,21 +229,148 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    // 스프라이트 이미지 로드
+    // 4배 확장된 월드 설정 (800x600 -> 1600x1200)
+    const WORLD_WIDTH = 1600;
+    const WORLD_HEIGHT = 1200;
+    const TILE_SIZE = 40;
+    const COLS = WORLD_WIDTH / TILE_SIZE;  // 40칸
+    const ROWS = WORLD_HEIGHT / TILE_SIZE; // 30칸
+
+    // 카메라 좌표
+    const camera = { x: 400, y: 300 };
+
     const slimeImg = new Image();
     slimeImg.src = "/static/Sprite-0003-Sheet.png";
-
-    const foodImg = new Image();
-    foodImg.src = "/static/Sprite-0004.png";
 
     let ws = null;
     let myId = null;
     let players = {};
-    let foods = {};
+    let farmlands = {};
     const keys = {};
 
     // ==========================================
-    // 1. Web Audio API 슬라임 전용 효과음 시스템
+    // 1. 펄린 노이즈 (Perlin Noise) & 지형 생성 알고리즘
+    // ==========================================
+    let terrainGrid = [];
+    let mapDetails = [];
+
+    // 4단계 지형 정의 (위로 갈수록 어두워짐)
+    const TERRAIN_TYPES = [
+        { level: 0, name: "평지",          color: "#78b159", canFarm: true },
+        { level: 1, name: "약간 높은 평지", color: "#629c44", canFarm: true },
+        { level: 2, name: "언덕",          color: "#4b7d32", canFarm: false },
+        { level: 3, name: "산",            color: "#355c22", canFarm: false }
+    ];
+
+    // 시드 기반 2D 펄린 노이즈 클래스
+    class PerlinNoise {
+        constructor(seed) {
+            this.p = new Uint8Array(512);
+            const perm = new Uint8Array(256);
+            for (let i = 0; i < 256; i++) perm[i] = i;
+
+            // 시드 기반 피셔-예이츠 셔플
+            let s = seed || 12345;
+            for (let i = 255; i > 0; i--) {
+                s = (s * 16807) % 2147483647;
+                const j = s % (i + 1);
+                [perm[i], perm[j]] = [perm[j], perm[i]];
+            }
+            for (let i = 0; i < 512; i++) {
+                this.p[i] = perm[i & 255];
+            }
+        }
+
+        fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+        lerp(t, a, b) { return a + t * (b - a); }
+        grad(hash, x, y) {
+            const h = hash & 7;
+            const u = h < 4 ? x : y;
+            const v = h < 4 ? y : x;
+            return ((h & 1) ? -u : u) + ((h & 2) ? -2.0 * v : 2.0 * v);
+        }
+
+        noise(x, y) {
+            const X = Math.floor(x) & 255;
+            const Y = Math.floor(y) & 255;
+            x -= Math.floor(x);
+            y -= Math.floor(y);
+            const u = this.fade(x);
+            const v = this.fade(y);
+
+            const A = this.p[X] + Y;
+            const B = this.p[X + 1] + Y;
+
+            const res = this.lerp(v,
+                this.lerp(u, this.grad(this.p[A], x, y), this.grad(this.p[B], x - 1, y)),
+                this.lerp(u, this.grad(this.p[A + 1], x, y - 1), this.grad(this.p[B + 1], x - 1, y - 1))
+            );
+            // 결과값을 대략 0.0 ~ 1.0 범위로 정규화
+            return (res + 1.5) / 3.0;
+        }
+    }
+
+    function generateWorldTerrain(seed) {
+        const perlin = new PerlinNoise(seed);
+        terrainGrid = [];
+        mapDetails = [];
+
+        // 40x30 타일 높이 계산
+        for (let gy = 0; gy < ROWS; gy++) {
+            const row = [];
+            for (let gx = 0; gx < COLS; gx++) {
+                // 옥타브 합성으로 자연스러운 지형 기복 생성
+                const n1 = perlin.noise(gx * 0.11, gy * 0.11);
+                const n2 = perlin.noise(gx * 0.25 + 50, gy * 0.25 + 50) * 0.25;
+                let heightVal = (n1 + n2) / 1.25;
+
+                // 맵 정중앙 스폰 지점(20, 15) 주변은 항상 평지로 보장
+                const distFromCenter = Math.hypot(gx - COLS / 2, gy - ROWS / 2);
+                if (distFromCenter < 3.5) {
+                    heightVal = 0.35;
+                }
+
+                let level = 0;
+                if (heightVal < 0.46) level = 0;      // 평지
+                else if (heightVal < 0.58) level = 1; // 약간 높은 평지
+                else if (heightVal < 0.70) level = 2; // 언덕
+                else level = 3;                       // 산
+
+                row.push(level);
+            }
+            terrainGrid.push(row);
+        }
+
+        // 시드 기반 풀잎/꽃/바위 장식 배치
+        let s = seed;
+        const nextRand = () => {
+            s = (s * 16807) % 2147483647;
+            return (s - 1) / 2147483646;
+        };
+
+        for (let i = 0; i < 350; i++) {
+            const rx = nextRand() * WORLD_WIDTH;
+            const ry = nextRand() * WORLD_HEIGHT;
+            const gx = Math.floor(rx / TILE_SIZE);
+            const gy = Math.floor(ry / TILE_SIZE);
+            const level = (terrainGrid[gy] && terrainGrid[gy][gx] !== undefined) ? terrainGrid[gy][gx] : 0;
+
+            mapDetails.push({
+                x: rx,
+                y: ry,
+                gx: gx,
+                gy: gy,
+                level: level,
+                kind: nextRand() > 0.35 ? "grass" : "flower"
+            });
+        }
+    }
+
+    // 초기 임시 지형 생성 (서버 접속 후 서버 시드로 덮어씀)
+    generateWorldTerrain(12345);
+
+    // ==========================================
+    // 2. Web Audio API 슬라임 효과음 시스템
     // ==========================================
     let audioCtx = null;
     let soundEnabled = true;
@@ -252,21 +384,18 @@
         }
     }
 
-    // 말랑말랑하고 볼륨감 있는 슬라임 이동 소리 ("뽀잉~")
-    function playSlimeMoveSound(isBoosted = false) {
+    function playSlimeMoveSound() {
         if (!soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
 
-        // 삼각파로 젤리처럼 부드럽고 통통 튀는 음색 구현
         osc.type = "triangle";
-        const baseFreq = isBoosted ? 220 : 165;
+        const baseFreq = 165;
         osc.frequency.setValueAtTime(baseFreq, now);
         osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.1, now + 0.06);
         osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.14);
 
-        // 볼륨을 0.28로 크게 상향
         gain.gain.setValueAtTime(0.01, now);
         gain.gain.linearRampToValueAtTime(0.28, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
@@ -277,12 +406,9 @@
         osc.stop(now + 0.15);
     }
 
-    // 땅 파는 소리 ("사각사각 / 푹!")
     function playDigSound() {
         if (!soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
-
-        // 화이트 노이즈로 흙 파는 질감 생성
         const bufferSize = audioCtx.sampleRate * 0.09;
         const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
         const data = buffer.getChannelData(0);
@@ -307,44 +433,42 @@
         noise.start(now);
     }
 
-    // 먹이 발굴 완료 소리 ("뿅!")
-    function playPopSound() {
+    function playTillCompleteSound() {
         if (!soundEnabled || !audioCtx) return;
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(350, now);
-        osc.frequency.exponentialRampToValueAtTime(750, now + 0.12);
-
-        gain.gain.setValueAtTime(0.28, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.13);
-    }
-
-    // 먹이 먹기 & 스피드 업 팡파르 ("냠! 띠리링~")
-    function playEatBoostSound() {
-        if (!soundEnabled || !audioCtx) return;
-        const notes = [523.25, 659.25, 783.99, 1046.50]; // 도-미-솔-높은도
+        const notes = [330, 440, 587.33];
         notes.forEach((freq, idx) => {
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             osc.type = "triangle";
-            const startTime = audioCtx.currentTime + idx * 0.055;
+            const startTime = audioCtx.currentTime + idx * 0.05;
             osc.frequency.setValueAtTime(freq, startTime);
 
-            gain.gain.setValueAtTime(0.24, startTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.18);
+            gain.gain.setValueAtTime(0.22, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
 
             osc.connect(gain);
             gain.connect(audioCtx.destination);
             osc.start(startTime);
-            osc.stop(startTime + 0.18);
+            osc.stop(startTime + 0.15);
         });
+    }
+
+    function playErrorSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(100, now + 0.14);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
     }
 
     function playChatSound() {
@@ -391,18 +515,24 @@
     });
 
     // ==========================================
-    // 2. 파티클 및 이펙트 시스템 (이동 / 땅파기 / 먹기)
+    // 3. 파티클 및 플로팅 알림 시스템
     // ==========================================
     const particles = [];
-    const shockwaves = []; // 먹이 먹을 때 퍼지는 원형 이펙트
+    const floatingNotices = []; // "언덕/산에는 밭을 만들 수 없습니다!" 등의 안내 문구
 
-    // 기본 이동 먼지 파티클
-    function spawnMoveParticles(x, y, isBoosted = false) {
-        const colors = isBoosted
-            ? ["#fff200", "#fffa65", "#ffffff", "#ffaf40"] // 부스트 시 황금 파티클
-            : ["#dcedc8", "#ffffff", "#aed581", "#f1f8e9"];
-        const count = isBoosted ? 6 : 4;
-        for (let i = 0; i < count; i++) {
+    function spawnNotice(x, y, text, color = "#ff7675") {
+        floatingNotices.push({
+            x: x,
+            y: y - 35,
+            text: text,
+            color: color,
+            alpha: 1.0
+        });
+    }
+
+    function spawnMoveParticles(x, y) {
+        const colors = ["#dcedc8", "#ffffff", "#aed581", "#f1f8e9"];
+        for (let i = 0; i < 4; i++) {
             particles.push({
                 x: x + (Math.random() - 0.5) * 18,
                 y: y + 14 + (Math.random() - 0.5) * 6,
@@ -416,9 +546,8 @@
         }
     }
 
-    // Shift 땅 파기 파티클 (흙과 풀잎이 사방으로 튀어오름)
     function spawnDigParticles(x, y) {
-        const colors = ["#8d6e63", "#6d4c41", "#a1887f", "#78b159", "#aed581"];
+        const colors = ["#795548", "#5d4037", "#a1887f", "#8d6e63", "#78b159"];
         for (let i = 0; i < 6; i++) {
             const angle = Math.random() * Math.PI * 2;
             const speed = Math.random() * 3.2 + 1.2;
@@ -426,8 +555,8 @@
                 x: x + Math.cos(angle) * 12,
                 y: y + 10 + Math.sin(angle) * 8,
                 vx: Math.cos(angle) * speed,
-                vy: -Math.random() * 3.5 - 1.5, // 위로 솟구침
-                gravity: 0.22,                   // 중력 적용으로 포물선 낙하
+                vy: -Math.random() * 3.5 - 1.5,
+                gravity: 0.22,
                 size: Math.random() * 4.5 + 3,
                 alpha: 1.0,
                 decay: 0.03,
@@ -436,56 +565,7 @@
         }
     }
 
-    // Space 먹이 먹기 이펙트 (황금빛 별가루 + 충격파 링)
-    function spawnEatParticles(x, y) {
-        const colors = ["#ffd32a", "#ffa801", "#ffdd59", "#ffffff", "#ff5e57"];
-        for (let i = 0; i < 24; i++) {
-            const angle = (Math.PI * 2 / 24) * i + Math.random() * 0.2;
-            const speed = Math.random() * 4.5 + 1.5;
-            particles.push({
-                x: x,
-                y: y,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed - 1.0,
-                gravity: 0.05,
-                size: Math.random() * 5 + 3,
-                alpha: 1.0,
-                decay: 0.025,
-                color: colors[Math.floor(Math.random() * colors.length)]
-            });
-        }
-        // 퍼져나가는 빛의 파동 추가
-        shockwaves.push({
-            x: x,
-            y: y,
-            radius: 8,
-            maxRadius: 65,
-            alpha: 0.95,
-            color: "#ffd32a"
-        });
-    }
-
     function updateAndDrawEffects() {
-        // 1. 충격파 링 렌더링
-        for (let i = shockwaves.length - 1; i >= 0; i--) {
-            const sw = shockwaves[i];
-            sw.radius += 3.5;
-            sw.alpha -= 0.045;
-            if (sw.alpha <= 0) {
-                shockwaves.splice(i, 1);
-                continue;
-            }
-            ctx.save();
-            ctx.globalAlpha = sw.alpha;
-            ctx.strokeStyle = sw.color;
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        // 2. 파티클 렌더링
         for (let i = particles.length - 1; i >= 0; i--) {
             const pt = particles[i];
             pt.x += pt.vx;
@@ -507,10 +587,30 @@
             ctx.fill();
             ctx.restore();
         }
+
+        for (let i = floatingNotices.length - 1; i >= 0; i--) {
+            const n = floatingNotices[i];
+            n.y -= 0.7;
+            n.alpha -= 0.018;
+            if (n.alpha <= 0) {
+                floatingNotices.splice(i, 1);
+                continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = n.alpha;
+            ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "rgba(0,0,0,0.75)";
+            const w = ctx.measureText(n.text).width + 14;
+            ctx.fillRect(n.x - w / 2, n.y - 14, w, 20);
+            ctx.fillStyle = n.color;
+            ctx.fillText(n.text, n.x, n.y);
+            ctx.restore();
+        }
     }
 
     // ==========================================
-    // 3. 유튜브 주크박스 제어
+    // 4. 유튜브 주크박스 제어
     // ==========================================
     const ytUrlInput = document.getElementById("yt-url-input");
     const ytPlayBtn = document.getElementById("yt-play-btn");
@@ -559,17 +659,8 @@
     });
 
     // ==========================================
-    // 4. 게임 초기화 및 웹소켓 통신
+    // 5. 게임 초기화 및 웹소켓 통신
     // ==========================================
-    const grassBlades = [];
-    for (let i = 0; i < 120; i++) {
-        grassBlades.push({
-            x: Math.random() * canvas.width,
-            y: Math.random() * canvas.height,
-            type: Math.random() > 0.3 ? "grass" : "flower"
-        });
-    }
-
     const loginOverlay = document.getElementById("login-overlay");
     const nicknameInput = document.getElementById("nickname-input");
     const joinBtn = document.getElementById("join-btn");
@@ -577,6 +668,7 @@
     const chatInput = document.getElementById("chat-input");
     const youtubePanel = document.getElementById("youtube-panel");
     const topLeftUi = document.getElementById("top-left-ui");
+    const terrainBadge = document.getElementById("terrain-badge");
 
     function joinGame() {
         initAudio();
@@ -599,7 +691,10 @@
             if (data.type === "init") {
                 myId = data.id;
                 players = data.players;
-                foods = data.foods || {};
+                farmlands = data.farmlands || {};
+                if (data.map_seed) {
+                    generateWorldTerrain(data.map_seed);
+                }
                 if (data.youtube_id) {
                     setYoutubeVideo(data.youtube_id);
                 }
@@ -613,15 +708,11 @@
                     players[data.id].dir = data.dir;
                     players[data.id].moving = data.moving;
                     players[data.id].digging = data.digging;
-                    players[data.id].boosted = data.boosted;
                 }
-            } else if (data.type === "food_spawned") {
-                foods[data.food.id] = data.food;
-                playPopSound();
-            } else if (data.type === "food_eaten") {
-                delete foods[data.food_id];
-                spawnEatParticles(data.x, data.y);
-                playEatBoostSound();
+            } else if (data.type === "soil_tilled") {
+                farmlands[data.key] = { gx: data.gx, gy: data.gy };
+                spawnDigParticles(data.gx * TILE_SIZE + TILE_SIZE / 2, data.gy * TILE_SIZE + TILE_SIZE / 2);
+                playTillCompleteSound();
             } else if (data.type === "player_chat") {
                 if (players[data.id]) {
                     players[data.id].chat = data.text;
@@ -642,38 +733,11 @@
     });
 
     // ==========================================
-    // 5. 입력 처리 (이동, Shift 땅파기, Space 먹기)
+    // 6. 입력 및 밭 개간 로직
     // ==========================================
-    let digProgress = 0;       // 땅 파기 진행도 (0 ~ 100)
-    let lastDigEffect = 0;     // 땅 파기 파티클/사운드 주기
-    let speedBoostUntil = 0;   // 스피드 버프 만료 타임스탬프
-
-    function tryEatFood() {
-        if (!myId || !players[myId]) return;
-        const me = players[myId];
-
-        // 내 슬라임 반경 45px 이내에 있는 가장 가까운 먹이 탐색
-        let closestFoodId = null;
-        let minDist = 45;
-
-        for (const id in foods) {
-            const f = foods[id];
-            const dist = Math.hypot(me.x - f.x, me.y - f.y);
-            if (dist <= minDist) {
-                minDist = dist;
-                closestFoodId = id;
-            }
-        }
-
-        if (closestFoodId && ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({
-                type: "eat_food",
-                food_id: closestFoodId
-            }));
-            // 7초간 이동속도 버프 부여
-            speedBoostUntil = Date.now() + 7000;
-        }
-    }
+    let digProgress = 0;
+    let lastDigEffect = 0;
+    let lastWarnTime = 0;
 
     window.addEventListener("keydown", (e) => {
         if (document.activeElement === chatInput) {
@@ -702,15 +766,9 @@
             return;
         }
 
-        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
             e.preventDefault();
         }
-
-        // 스페이스바를 처음 눌렀을 때 먹이 섭취 시도
-        if (e.code === "Space" && !keys["Space"] && loginOverlay.style.display === "none") {
-            tryEatFood();
-        }
-
         keys[e.code] = true;
     });
 
@@ -722,44 +780,66 @@
         for (const k in keys) keys[k] = false;
     });
 
-    // ==========================================
-    // 6. 게임 업데이트 로직
-    // ==========================================
     let lastSent = 0;
     function update() {
         if (!myId || !players[myId]) return;
 
         const me = players[myId];
         const now = Date.now();
-        const isBoosted = now < speedBoostUntil;
-        me.boosted = isBoosted;
 
-        // Shift 키 꾹 눌러서 땅 파기 판정
-        const isDigging = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
-        me.digging = isDigging;
+        // 현재 슬라임 발밑 타일 좌표 및 지형 확인
+        const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
+        const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
+        const currentLevel = terrainGrid[gy] ? terrainGrid[gy][gx] : 0;
+        const terrainInfo = TERRAIN_TYPES[currentLevel];
+        const tileKey = `${gx},${gy}`;
 
+        // 상단 UI에 현재 밟고 있는 지형 표시
+        terrainBadge.textContent = farmlands[tileKey] ? `${terrainInfo.name} (밭)` : terrainInfo.name;
+        terrainBadge.style.color = terrainInfo.canFarm ? "#a3cb38" : "#ff7675";
+
+        const shiftPressed = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
+        let isDigging = false;
         let dx = 0;
         let dy = 0;
         let isMoving = false;
 
-        if (isDigging) {
-            // 땅을 파는 동안은 이동하지 않고 제자리에서 찌그러짐
-            digProgress += 1.5; // 약 1.1초면 100% 달성
-            if (now - lastDigEffect > 180) {
-                spawnDigParticles(me.x, me.y);
-                playDigSound();
-                lastDigEffect = now;
-            }
-
-            if (digProgress >= 100) {
+        if (shiftPressed) {
+            if (!terrainInfo.canFarm) {
+                // 언덕(2) 또는 산(3)에서는 밭을 만들 수 없음
                 digProgress = 0;
-                // 슬라임 발밑에 먹이 생성 요청
-                if (ws && ws.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({
-                        type: "spawn_food",
-                        x: me.x,
-                        y: me.y + 18
-                    }));
+                if (now - lastWarnTime > 1200) {
+                    spawnNotice(me.x, me.y, `${terrainInfo.name}에는 밭을 만들 수 없습니다!`);
+                    playErrorSound();
+                    lastWarnTime = now;
+                }
+            } else if (farmlands[tileKey]) {
+                // 이미 밭인 타일
+                digProgress = 0;
+                if (now - lastWarnTime > 1200) {
+                    spawnNotice(me.x, me.y, "이미 밭으로 개간된 곳입니다!", "#ffeaa7");
+                    lastWarnTime = now;
+                }
+            } else {
+                // 평지 또는 약간 높은 평지 -> 밭 개간 진행
+                isDigging = true;
+                digProgress += 1.6;
+
+                if (now - lastDigEffect > 180) {
+                    spawnDigParticles(me.x, me.y);
+                    playDigSound();
+                    lastDigEffect = now;
+                }
+
+                if (digProgress >= 100) {
+                    digProgress = 0;
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({
+                            type: "till_soil",
+                            gx: gx,
+                            gy: gy
+                        }));
+                    }
                 }
             }
         } else {
@@ -773,15 +853,22 @@
             isMoving = (dx !== 0 || dy !== 0);
 
             if (isMoving) {
-                const currentSpeed = isBoosted ? 5.5 : 3.2; // 버프 시 속도 1.7배 증가
+                const speed = 3.4;
                 const length = Math.hypot(dx, dy);
-                me.x += (dx / length) * currentSpeed;
-                me.y += (dy / length) * currentSpeed;
+                me.x += (dx / length) * speed;
+                me.y += (dy / length) * speed;
 
-                me.x = Math.max(30, Math.min(canvas.width - 30, me.x));
-                me.y = Math.max(40, Math.min(canvas.height - 30, me.y));
+                // 확장된 월드(1600x1200) 경계 제한
+                me.x = Math.max(25, Math.min(WORLD_WIDTH - 25, me.x));
+                me.y = Math.max(30, Math.min(WORLD_HEIGHT - 25, me.y));
             }
         }
+
+        me.digging = isDigging;
+
+        // 카메라 스크롤 업데이트 (내 캐릭터를 화면 중앙에 유지하되 맵 끝에서 고정)
+        camera.x = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, me.x - canvas.width / 2));
+        camera.y = Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, me.y - canvas.height / 2));
 
         if ((isMoving || isDigging || me.moving !== isMoving || me.lastDigging !== isDigging) && now - lastSent > 33) {
             me.moving = isMoving;
@@ -793,8 +880,7 @@
                     y: me.y,
                     dir: me.dir,
                     moving: me.moving,
-                    digging: me.digging,
-                    boosted: me.boosted
+                    digging: me.digging
                 }));
             }
             lastSent = now;
@@ -802,62 +888,70 @@
     }
 
     // ==========================================
-    // 7. 배경, 먹이, 플레이어 렌더링
+    // 7. 지형, 밭 타일, 미니맵, 플레이어 렌더링
     // ==========================================
-    function drawBackground() {
-        ctx.fillStyle = "#78b159";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    function drawWorldAndFarmlands() {
+        // 화면에 보이는 타일 범위만 계산하여 최적화 렌더링
+        const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
+        const endCol = Math.min(COLS - 1, Math.ceil((camera.x + canvas.width) / TILE_SIZE));
+        const startRow = Math.max(0, Math.floor(camera.y / TILE_SIZE));
+        const endRow = Math.min(ROWS - 1, Math.ceil((camera.y + canvas.height) / TILE_SIZE));
 
-        for (const item of grassBlades) {
-            if (item.type === "grass") {
-                ctx.fillStyle = "#5c913b";
+        for (let gy = startRow; gy <= endRow; gy++) {
+            for (let gx = startCol; gx <= endCol; gx++) {
+                const px = gx * TILE_SIZE;
+                const py = gy * TILE_SIZE;
+                const key = `${gx},${gy}`;
+
+                if (farmlands[key]) {
+                    // 개간된 밭 렌더링: 갈색 베이스 + 연한 갈색 고랑 라인
+                    ctx.fillStyle = "#795548"; // 갈색 베이스
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+                    // 밭 테두리
+                    ctx.strokeStyle = "#5d4037";
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+
+                    // 연한 갈색 가로 고랑 라인 4줄
+                    ctx.fillStyle = "#a1887f";
+                    for (let rowLine = 6; rowLine < TILE_SIZE; rowLine += 9) {
+                        ctx.fillRect(px + 4, py + rowLine, TILE_SIZE - 8, 3);
+                    }
+                } else {
+                    // 펄린 노이즈 높이별 지형 타일
+                    const level = terrainGrid[gy][gx];
+                    ctx.fillStyle = TERRAIN_TYPES[level].color;
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+                    // 높이가 달라지는 경계면에 은은한 입체감 음영 추가
+                    if (gy > 0 && terrainGrid[gy - 1][gx] > level) {
+                        ctx.fillStyle = "rgba(0, 0, 0, 0.12)";
+                        ctx.fillRect(px, py, TILE_SIZE, 4);
+                    }
+                }
+            }
+        }
+
+        // 밭이 아닌 곳의 풀잎/꽃 장식 그리기
+        for (const item of mapDetails) {
+            if (item.x < camera.x - 20 || item.x > camera.x + canvas.width + 20 ||
+                item.y < camera.y - 20 || item.y > camera.y + canvas.height + 20) {
+                continue;
+            }
+            if (farmlands[`${item.gx},${item.gy}`]) continue;
+
+            if (item.kind === "grass") {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
                 ctx.fillRect(item.x, item.y, 4, 8);
                 ctx.fillRect(item.x + 5, item.y + 3, 4, 6);
-            } else {
+            } else if (item.level <= 1) {
+                // 꽃은 평지와 약간 높은 평지에만 피어남
                 ctx.fillStyle = "#fff200";
                 ctx.fillRect(item.x, item.y, 5, 5);
                 ctx.fillStyle = "#ffffff";
                 ctx.fillRect(item.x - 2, item.y, 2, 5);
                 ctx.fillRect(item.x + 5, item.y, 2, 5);
-            }
-        }
-    }
-
-    function drawFoods() {
-        const now = Date.now();
-        const me = myId ? players[myId] : null;
-
-        for (const id in foods) {
-            const f = foods[id];
-            // 위아래로 살짝 둥실거리는 연출
-            const bobY = Math.sin(now / 200) * 2.5;
-
-            // 바닥 그림자
-            ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
-            ctx.beginPath();
-            ctx.ellipse(f.x, f.y + 10, 12, 5, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            if (foodImg.complete && foodImg.naturalWidth > 0) {
-                const w = 28;
-                const h = 28;
-                ctx.drawImage(foodImg, f.x - w / 2, f.y - h / 2 + bobY, w, h);
-            } else {
-                // 이미지 로딩 전 대체 도형
-                ctx.fillStyle = "#ffd32a";
-                ctx.beginPath();
-                ctx.arc(f.x, f.y + bobY, 10, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // 내 슬라임이 먹이 근처에 다가가면 [Space] 힌트 표시
-            if (me && Math.hypot(me.x - f.x, me.y - f.y) <= 45) {
-                ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-                ctx.fillRect(f.x - 32, f.y - 32, 64, 16);
-                ctx.fillStyle = "#ffd32a";
-                ctx.fillText("[Space] 먹기", f.x, f.y - 20);
             }
         }
     }
@@ -877,32 +971,20 @@
 
         for (const p of sortedPlayers) {
             // 1. 그림자
-            ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+            ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
             ctx.beginPath();
             ctx.ellipse(p.x, p.y + baseH * 0.35, baseW * 0.38, baseH * 0.15, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // 2. 스피드 버프 상태일 때 황금 오라 효과
-            if (p.boosted) {
-                ctx.save();
-                ctx.strokeStyle = "rgba(255, 211, 42, 0.8)";
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.ellipse(p.x, p.y + baseH * 0.25, baseW * 0.48 + Math.sin(now / 80) * 3, baseH * 0.2, 0, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.restore();
-            }
-
-            // 3. 상태별 프레임 및 애니메이션 결정
-            const animSpeed = p.boosted ? 105 : 150;
-            const animStep = Math.floor(now / animSpeed) % 2;
+            // 2. 애니메이션 및 상태 렌더링
+            const animStep = Math.floor(now / 150) % 2;
             let frameIndex = p.dir || 0;
             let drawW = baseW;
             let drawH = baseH;
             let offsetY = 0;
 
             if (p.digging) {
-                // Shift 꾹 누를 때: 스프라이트 시트의 원래 찌그러진 프레임(4번) 사용 + 미세 진동
+                // 땅 파기 중: 찌그러진 프레임(4번) + 미세 진동
                 frameIndex = 4;
                 const shakeX = Math.sin(now / 30) * 2.5;
                 ctx.drawImage(
@@ -911,17 +993,26 @@
                     p.x - drawW / 2 + shakeX, p.y - drawH / 2 + 4, drawW, drawH
                 );
 
-                // 내 캐릭터일 경우 땅 파기 진행 게이지 바 표시
+                // 개간 대상 타일 테두리 하이라이트 (본인 화면)
                 if (p.id === myId) {
+                    const gx = Math.floor(p.x / TILE_SIZE);
+                    const gy = Math.floor((p.y + 10) / TILE_SIZE);
+                    ctx.strokeStyle = "rgba(255, 234, 167, 0.85)";
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(gx * TILE_SIZE + 2, gy * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+                    // 진행 게이지 바
                     const barW = 44;
                     const barH = 6;
-                    ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+                    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
                     ctx.fillRect(p.x - barW / 2, p.y + baseH * 0.45, barW, barH);
-                    ctx.fillStyle = "#ffd32a";
+                    ctx.fillStyle = "#e17055";
                     ctx.fillRect(p.x - barW / 2, p.y + baseH * 0.45, barW * (digProgress / 100), barH);
+                } else if (Math.random() < 0.25) {
+                    spawnDigParticles(p.x, p.y);
                 }
             } else {
-                // 일반 이동 및 대기 상태 (방향 프레임 유지)
+                // 일반 이동 (바라보는 방향 유지하며 스쿼시)
                 if (p.moving) {
                     if (animStep === 1) {
                         drawW = baseW * 1.16;
@@ -934,19 +1025,14 @@
                     if (p.lastAnimStep !== animStep) {
                         p.lastAnimStep = animStep;
                         if (animStep === 0) {
-                            spawnMoveParticles(p.x, p.y, p.boosted);
+                            spawnMoveParticles(p.x, p.y);
                             if (p.id === myId) {
-                                playSlimeMoveSound(p.boosted);
+                                playSlimeMoveSound();
                             }
                         }
                     }
                 } else {
                     p.lastAnimStep = -1;
-                }
-
-                // 다른 유저가 땅 파는 파티클 동기화
-                if (p.id !== myId && p.digging && Math.random() < 0.25) {
-                    spawnDigParticles(p.x, p.y);
                 }
 
                 ctx.drawImage(
@@ -956,20 +1042,19 @@
                 );
             }
 
-            // 4. 이름표
+            // 3. 이름표
             ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
             ctx.textAlign = "center";
             const nameY = p.y - baseH / 2 - 8;
 
-            const displayName = p.boosted ? `⚡${p.name}` : p.name;
-            const nameWidth = ctx.measureText(displayName).width + 10;
+            const nameWidth = ctx.measureText(p.name).width + 10;
             ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
             ctx.fillRect(p.x - nameWidth / 2, nameY - 13, nameWidth, 17);
 
-            ctx.fillStyle = p.boosted ? "#ffd32a" : ((p.id === myId) ? "#a3cb38" : "#ffffff");
-            ctx.fillText(displayName, p.x, nameY);
+            ctx.fillStyle = (p.id === myId) ? "#a3cb38" : "#ffffff";
+            ctx.fillText(p.name, p.x, nameY);
 
-            // 5. 채팅 말풍선
+            // 4. 채팅 말풍선
             if (p.chat && p.chatExpire && now < p.chatExpire) {
                 ctx.font = "14px 'Malgun Gothic', sans-serif";
                 const textWidth = ctx.measureText(p.chat).width;
@@ -999,12 +1084,66 @@
         }
     }
 
+    // 우측 하단 미니맵 렌더링 (4배 커진 맵에서 전체 지형 및 플레이어/밭 위치 파악용)
+    function drawMinimap() {
+        if (!myId || terrainGrid.length === 0) return;
+        const mapW = 140;
+        const mapH = 105;
+        const mx = canvas.width - mapW - 14;
+        const my = canvas.height - mapH - 14;
+        const scaleX = mapW / WORLD_WIDTH;
+        const scaleY = mapH / WORLD_HEIGHT;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+        ctx.fillRect(mx - 3, my - 3, mapW + 6, mapH + 6);
+
+        // 미니맵 타일 그리기
+        const cellW = mapW / COLS;
+        const cellH = mapH / ROWS;
+        for (let gy = 0; gy < ROWS; gy++) {
+            for (let gx = 0; gx < COLS; gx++) {
+                if (farmlands[`${gx},${gy}`]) {
+                    ctx.fillStyle = "#8d6e63";
+                } else {
+                    ctx.fillStyle = TERRAIN_TYPES[terrainGrid[gy][gx]].color;
+                }
+                ctx.fillRect(mx + gx * cellW, my + gy * cellH, Math.ceil(cellW), Math.ceil(cellH));
+            }
+        }
+
+        // 플레이어 점 표시
+        for (const id in players) {
+            const p = players[id];
+            ctx.fillStyle = (id === myId) ? "#fff200" : "#ffffff";
+            ctx.beginPath();
+            ctx.arc(mx + p.x * scaleX, my + p.y * scaleY, id === myId ? 3.2 : 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 현재 카메라 뷰포트 영역 사각형
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(mx + camera.x * scaleX, my + camera.y * scaleY, canvas.width * scaleX, canvas.height * scaleY);
+        ctx.restore();
+    }
+
     function gameLoop() {
         update();
-        drawBackground();
-        drawFoods();
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 카메라 스크롤 변환 적용 (월드 좌표계 렌더링)
+        ctx.save();
+        ctx.translate(-camera.x, -camera.y);
+        drawWorldAndFarmlands();
         updateAndDrawEffects();
         drawPlayers();
+        ctx.restore();
+
+        // 고정 UI (미니맵) 렌더링
+        drawMinimap();
+
         requestAnimationFrame(gameLoop);
     }
 
