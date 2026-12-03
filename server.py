@@ -1,5 +1,6 @@
 import json
 import uuid
+import random
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -10,8 +11,9 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 players = {}
 connections = {}
-foods = {}  # 바닥에 생성된 먹이 목록 {food_id: {id, x, y}}
+farmlands = {}  # 개간된 밭 타일 저장 {"gx,gy": {"gx": int, "gy": int}}
 current_youtube_id = None
+map_seed = random.randint(1, 999999)  # 모든 플레이어가 동일한 펄린 노이즈 지형을 보도록 시드 고정
 
 @app.get("/")
 async def get_index():
@@ -43,19 +45,19 @@ async def websocket_endpoint(websocket: WebSocket):
                 players[player_id] = {
                     "id": player_id,
                     "name": name,
-                    "x": 400,
-                    "y": 300,
+                    "x": 800,   # 확장된 맵(1600x1200)의 중앙 스폰
+                    "y": 600,
                     "dir": 0,
                     "moving": False,
                     "digging": False,
-                    "boosted": False,
                     "chat": ""
                 }
                 await websocket.send_text(json.dumps({
                     "type": "init",
                     "id": player_id,
                     "players": players,
-                    "foods": foods,
+                    "farmlands": farmlands,
+                    "map_seed": map_seed,
                     "youtube_id": current_youtube_id
                 }))
                 await broadcast({
@@ -70,7 +72,6 @@ async def websocket_endpoint(websocket: WebSocket):
                     players[player_id]["dir"] = data["dir"]
                     players[player_id]["moving"] = data["moving"]
                     players[player_id]["digging"] = data.get("digging", False)
-                    players[player_id]["boosted"] = data.get("boosted", False)
                     await broadcast({
                         "type": "player_moved",
                         "id": player_id,
@@ -78,35 +79,21 @@ async def websocket_endpoint(websocket: WebSocket):
                         "y": data["y"],
                         "dir": data["dir"],
                         "moving": data["moving"],
-                        "digging": players[player_id]["digging"],
-                        "boosted": players[player_id]["boosted"]
+                        "digging": players[player_id]["digging"]
                     })
 
-            elif msg_type == "spawn_food":
-                # 땅 파기 완료 후 먹이 생성
-                food_id = str(uuid.uuid4())
-                food_item = {
-                    "id": food_id,
-                    "x": data["x"],
-                    "y": data["y"]
-                }
-                foods[food_id] = food_item
-                await broadcast({
-                    "type": "food_spawned",
-                    "food": food_item
-                })
-
-            elif msg_type == "eat_food":
-                # 먹이 섭취 처리 (중복 섭취 방지)
-                food_id = data.get("food_id")
-                if food_id in foods:
-                    eaten_food = foods.pop(food_id)
+            elif msg_type == "till_soil":
+                # 타일 좌표를 받아 밭으로 변환
+                gx = int(data["gx"])
+                gy = int(data["gy"])
+                key = f"{gx},{gy}"
+                if key not in farmlands:
+                    farmlands[key] = {"gx": gx, "gy": gy}
                     await broadcast({
-                        "type": "food_eaten",
-                        "food_id": food_id,
-                        "player_id": player_id,
-                        "x": eaten_food["x"],
-                        "y": eaten_food["y"]
+                        "type": "soil_tilled",
+                        "key": key,
+                        "gx": gx,
+                        "gy": gy
                     })
 
             elif msg_type == "chat":
