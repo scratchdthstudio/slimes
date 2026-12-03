@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>슬라임 멀티플레이 광장</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+        body {
+            background-color: #1e272e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            background-color: #78b159; /* 기본 초록색 들판 */
+            image-rendering: pixelated; /* 도트 그래픽 선명하게 유지 */
+        }
+        /* 입장 닉네임 모달 */
+        #login-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            color: white;
+        }
+        #login-box {
+            background: #2f3640;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+        #login-box h2 { margin-bottom: 15px; color: #a3cb38; }
+        #nickname-input {
+            padding: 10px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            width: 200px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        #join-btn {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #4cd137;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #join-btn:hover { background: #44bd32; }
+
+        /* 하단 채팅창 */
+        #chat-bar {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 500px;
+            display: flex;
+            gap: 8px;
+            z-index: 5;
+        }
+        #chat-input {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 20px;
+            border: 2px solid rgba(255,255,255,0.6);
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            font-size: 14px;
+            outline: none;
+        }
+        #chat-input::placeholder { color: #ccc; }
+        #chat-input:focus { border-color: #a3cb38; background: rgba(0, 0, 0, 0.8); }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <!-- 입장 화면 -->
+    <div id="login-overlay">
+        <div id="login-box">
+            <h2>슬라임 월드 입장</h2>
+            <input type="text" id="nickname-input" placeholder="이름을 입력하세요 (최대 12자)" maxlength="12" autofocus>
+            <br>
+            <button id="join-btn">입장하기</button>
+        </div>
+    </div>
+
+    <!-- 하단 채팅창 -->
+    <div id="chat-bar" style="display: none;">
+        <input type="text" id="chat-input" placeholder="Enter를 눌러 채팅 입력... (이동: 방향키 또는 WASD)" maxlength="40">
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // 스프라이트 시트 로드
+    const slimeImg = new Image();
+    slimeImg.src = "/static/Sprite-0003-Sheet.png";
+
+    let ws = null;
+    let myId = null;
+    let players = {};
+    const keys = {};
+
+    // 배경 풀잎 장식 좌표 미리 생성 (탑다운 들판 느낌)
+    const grassBlades = [];
+    for (let i = 0; i < 120; i++) {
+        grassBlades.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            type: Math.random() > 0.3 ? "grass" : "flower"
+        });
+    }
+
+    // 입장 처리
+    const loginOverlay = document.getElementById("login-overlay");
+    const nicknameInput = document.getElementById("nickname-input");
+    const joinBtn = document.getElementById("join-btn");
+    const chatBar = document.getElementById("chat-bar");
+    const chatInput = document.getElementById("chat-input");
+
+    function joinGame() {
+        const name = nicknameInput.value.trim() || "슬라임";
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+        ws.onopen = () => {
+            ws.send(JSON.stringify({ type: "join", name: name }));
+            loginOverlay.style.display = "none";
+            chatBar.style.display = "flex";
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+
+            if (data.type === "init") {
+                myId = data.id;
+                players = data.players;
+            } else if (data.type === "player_joined") {
+                players[data.player.id] = data.player;
+            } else if (data.type === "player_moved") {
+                if (players[data.id] && data.id !== myId) {
+                    players[data.id].x = data.x;
+                    players[data.id].y = data.y;
+                    players[data.id].dir = data.dir;
+                    players[data.id].moving = data.moving;
+                }
+            } else if (data.type === "player_chat") {
+                if (players[data.id]) {
+                    players[data.id].chat = data.text;
+                    players[data.id].chatExpire = Date.now() + 4000; // 4초간 말풍선 유지
+                }
+            } else if (data.type === "player_left") {
+                delete players[data.id];
+            }
+        };
+    }
+
+    joinBtn.addEventListener("click", joinGame);
+    nicknameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") joinGame();
+    });
+
+    // 키보드 입력 감지 (채팅창 포커스 중에는 이동 방지)
+    window.addEventListener("keydown", (e) => {
+        if (document.activeElement === chatInput) {
+            if (e.key === "Enter") {
+                const text = chatInput.value.trim();
+                if (text && ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: "chat", text: text }));
+                }
+                chatInput.value = "";
+                chatInput.blur(); // 전송 후 다시 캐릭터 이동 가능하도록 포커스 해제
+            }
+            return;
+        }
+
+        if (e.key === "Enter" && loginOverlay.style.display === "none") {
+            chatInput.focus();
+            e.preventDefault();
+            return;
+        }
+
+        keys[e.key.toLowerCase()] = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+        keys[e.key.toLowerCase()] = false;
+    });
+
+    // 게임 상태 업데이트 (이동 처리)
+    let lastSent = 0;
+    function update() {
+        if (!myId || !players[myId]) return;
+
+        const me = players[myId];
+        const speed = 3.2;
+        let dx = 0;
+        let dy = 0;
+
+        if (keys["arrowdown"] || keys["s"]) { dy += 1; me.dir = 0; }
+        if (keys["arrowup"] || keys["w"]) { dy -= 1; me.dir = 1; }
+        if (keys["arrowleft"] || keys["a"]) { dx -= 1; me.dir = 2; }
+        if (keys["arrowright"] || keys["d"]) { dx += 1; me.dir = 3; }
+
+        const isMoving = (dx !== 0 || dy !== 0);
+
+        if (isMoving) {
+            // 대각선 이동 속도 보정
+            const length = Math.hypot(dx, dy);
+            me.x += (dx / length) * speed;
+            me.y += (dy / length) * speed;
+
+            // 화면 밖으로 나가지 않도록 제한
+            me.x = Math.max(30, Math.min(canvas.width - 30, me.x));
+            me.y = Math.max(40, Math.min(canvas.height - 30, me.y));
+        }
+
+        // 상태가 변했거나 이동 중일 때 서버에 전송 (약 30fps 주기)
+        const now = Date.now();
+        if ((isMoving || me.moving !== isMoving) && now - lastSent > 33) {
+            me.moving = isMoving;
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "move",
+                    x: me.x,
+                    y: me.y,
+                    dir: me.dir,
+                    moving: me.moving
+                }));
+            }
+            lastSent = now;
+        }
+    }
+
+    // 배경 들판 그리기
+    function drawBackground() {
+        ctx.fillStyle = "#78b159";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 들판의 풀잎과 작은 꽃 디테일
+        for (const item of grassBlades) {
+            if (item.type === "grass") {
+                ctx.fillStyle = "#5c913b";
+                ctx.fillRect(item.x, item.y, 4, 8);
+                ctx.fillRect(item.x + 5, item.y + 3, 4, 6);
+            } else {
+                ctx.fillStyle = "#fff200";
+                ctx.fillRect(item.x, item.y, 5, 5);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(item.x - 2, item.y, 2, 5);
+                ctx.fillRect(item.x + 5, item.y, 2, 5);
+            }
+        }
+    }
+
+    // 캐릭터, 이름, 말풍선 렌더링
+    function drawPlayers() {
+        if (!slimeImg.complete || slimeImg.naturalWidth === 0) return;
+
+        // 스프라이트 시트는 가로로 5프레임
+        const frameCount = 5;
+        const frameW = slimeImg.naturalWidth / frameCount;
+        const frameH = slimeImg.naturalHeight;
+        const drawScale = 2.2; // 도트 캐릭터 크기 확대 배율
+        const drawW = frameW * drawScale;
+        const drawH = frameH * drawScale;
+
+        // Y좌표 기준 정렬 (아래에 있는 캐릭터가 앞에 보이도록)
+        const sortedPlayers = Object.values(players).sort((a, b) => a.y - b.y);
+        const now = Date.now();
+
+        for (const p of sortedPlayers) {
+            // 1. 그림자 그리기
+            ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y + drawH * 0.35, drawW * 0.38, drawH * 0.15, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. 애니메이션 프레임 계산
+            // 이동 중일 때는 0.15초 간격으로 기본 방향 프레임(0~3)과 찌그러진 프레임(4)을 교차
+            let frameIndex = p.dir || 0;
+            if (p.moving && Math.floor(now / 150) % 2 === 1) {
+                frameIndex = 4;
+            }
+
+            ctx.drawImage(
+                slimeImg,
+                frameIndex * frameW, 0, frameW, frameH,
+                p.x - drawW / 2, p.y - drawH / 2, drawW, drawH
+            );
+
+            // 3. 캐릭터 위 이름표 그리기
+            ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
+            ctx.textAlign = "center";
+            const nameY = p.y - drawH / 2 - 8;
+
+            // 이름 배경 박스
+            const nameWidth = ctx.measureText(p.name).width + 10;
+            ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+            ctx.fillRect(p.x - nameWidth / 2, nameY - 13, nameWidth, 17);
+
+            // 이름 텍스트 (본인은 연두색, 타인은 흰색)
+            ctx.fillStyle = (p.id === myId) ? "#a3cb38" : "#ffffff";
+            ctx.fillText(p.name, p.x, nameY);
+
+            // 4. 채팅 말풍선 그리기 (유효시간 내일 경우)
+            if (p.chat && p.chatExpire && now < p.chatExpire) {
+                ctx.font = "14px 'Malgun Gothic', sans-serif";
+                const textWidth = ctx.measureText(p.chat).width;
+                const boxW = textWidth + 18;
+                const boxH = 26;
+                const boxX = p.x - boxW / 2;
+                const boxY = nameY - 42;
+
+                // 말풍선 배경
+                ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+                ctx.fill();
+                ctx.strokeStyle = "#2f3640";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // 말풍선 꼬리
+                ctx.beginPath();
+                ctx.moveTo(p.x - 5, boxY + boxH);
+                ctx.lineTo(p.x + 5, boxY + boxH);
+                ctx.lineTo(p.x, boxY + boxH + 6);
+                ctx.closePath();
+                ctx.fill();
+
+                // 채팅 글씨
+                ctx.fillStyle = "#1e272e";
+                ctx.fillText(p.chat, p.x, boxY + 18);
+            }
+        }
+    }
+
+    function gameLoop() {
+        update();
+        drawBackground();
+        drawPlayers();
+        requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+</script>
+</body>
+</html>
