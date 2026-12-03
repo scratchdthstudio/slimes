@@ -230,7 +230,6 @@
         }
     }
 
-    // 슬라임 통통 튀는 소리
     function playBounceSound() {
         if (!soundEnabled || !audioCtx) return;
         const osc = audioCtx.createOscillator();
@@ -248,7 +247,6 @@
         osc.stop(audioCtx.currentTime + 0.09);
     }
 
-    // 채팅 말풍선 팝업 소리
     function playChatSound() {
         if (!soundEnabled || !audioCtx) return;
         const osc = audioCtx.createOscillator();
@@ -266,7 +264,6 @@
         osc.stop(audioCtx.currentTime + 0.1);
     }
 
-    // 입장 환영 멜로디
     function playJoinSound() {
         if (!soundEnabled || !audioCtx) return;
         const notes = [440, 554.37, 659.25];
@@ -346,7 +343,6 @@
     const ytWrapper = document.getElementById("yt-player-wrapper");
     const ytIframe = document.getElementById("yt-iframe");
 
-    // 다양한 형태의 유튜브 URL에서 11자리 Video ID 추출
     function extractYoutubeId(url) {
         const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
         const match = url.match(regExp);
@@ -406,7 +402,7 @@
     const youtubePanel = document.getElementById("youtube-panel");
 
     function joinGame() {
-        initAudio(); // 사용자 클릭 시점에 오디오 컨텍스트 활성화
+        initAudio();
         const name = nicknameInput.value.trim() || "슬라임";
         const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
         ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
@@ -458,7 +454,9 @@
         if (e.key === "Enter") joinGame();
     });
 
-    // 키보드 입력 처리 (채팅창이나 유튜브 입력창 포커스 시 이동 방지)
+    // ==========================================
+    // 5. 물리 키 코드(e.code) 기반 입력 처리
+    // ==========================================
     window.addEventListener("keydown", (e) => {
         if (document.activeElement === chatInput) {
             if (e.key === "Enter") {
@@ -486,14 +484,23 @@
             return;
         }
 
-        keys[e.key.toLowerCase()] = true;
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+            e.preventDefault();
+        }
+        keys[e.code] = true;
     });
 
     window.addEventListener("keyup", (e) => {
-        keys[e.key.toLowerCase()] = false;
+        keys[e.code] = false;
     });
 
-    // 게임 상태 업데이트
+    window.addEventListener("blur", () => {
+        for (const k in keys) keys[k] = false;
+    });
+
+    // ==========================================
+    // 6. 게임 업데이트 및 렌더링
+    // ==========================================
     let lastSent = 0;
     function update() {
         if (!myId || !players[myId]) return;
@@ -503,10 +510,10 @@
         let dx = 0;
         let dy = 0;
 
-        if (keys["arrowdown"] || keys["s"]) { dy += 1; me.dir = 0; }
-        if (keys["arrowup"] || keys["w"]) { dy -= 1; me.dir = 1; }
-        if (keys["arrowleft"] || keys["a"]) { dx -= 1; me.dir = 2; }
-        if (keys["arrowright"] || keys["d"]) { dx += 1; me.dir = 3; }
+        if (keys["ArrowDown"] || keys["KeyS"]) { dy += 1; me.dir = 0; }
+        if (keys["ArrowUp"] || keys["KeyW"]) { dy -= 1; me.dir = 1; }
+        if (keys["ArrowLeft"] || keys["KeyA"]) { dx -= 1; me.dir = 2; }
+        if (keys["ArrowRight"] || keys["KeyD"]) { dx += 1; me.dir = 3; }
 
         const isMoving = (dx !== 0 || dy !== 0);
 
@@ -561,8 +568,8 @@
         const frameW = slimeImg.naturalWidth / frameCount;
         const frameH = slimeImg.naturalHeight;
         const drawScale = 2.2;
-        const drawW = frameW * drawScale;
-        const drawH = frameH * drawScale;
+        const baseW = frameW * drawScale;
+        const baseH = frameH * drawScale;
 
         const sortedPlayers = Object.values(players).sort((a, b) => a.y - b.y);
         const now = Date.now();
@@ -571,18 +578,29 @@
             // 1. 그림자
             ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
             ctx.beginPath();
-            ctx.ellipse(p.x, p.y + drawH * 0.35, drawW * 0.38, drawH * 0.15, 0, 0, Math.PI * 2);
+            ctx.ellipse(p.x, p.y + baseH * 0.35, baseW * 0.38, baseH * 0.15, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // 2. 애니메이션 및 바운스 스텝 감지 (파티클 & 효과음 트리거)
+            // 2. 방향 프레임 유지 및 스쿼시(찌그러짐) 애니메이션
             const animStep = Math.floor(now / 150) % 2;
-            let frameIndex = p.dir || 0;
+            const frameIndex = p.dir || 0; // 항상 바라보는 방향(0:앞, 1:뒤, 2:좌, 3:우) 유지
+
+            let drawW = baseW;
+            let drawH = baseH;
+            let offsetY = 0;
 
             if (p.moving) {
                 if (animStep === 1) {
-                    frameIndex = 4; // 찌그러진 프레임
+                    // 바라보는 방향 그대로 가로로 넓어지고 세로로 납작해짐
+                    drawW = baseW * 1.16;
+                    drawH = baseH * 0.82;
+                    offsetY = baseH * 0.09;
+                } else {
+                    // 위로 통 튀어오름
+                    offsetY = -4;
                 }
-                // 스텝이 바뀔 때마다(땅을 박찰 때마다) 파티클 생성 및 효과음 재생
+
+                // 파티클 및 효과음 트리거
                 if (p.lastAnimStep !== animStep) {
                     p.lastAnimStep = animStep;
                     if (animStep === 0) {
@@ -599,13 +617,13 @@
             ctx.drawImage(
                 slimeImg,
                 frameIndex * frameW, 0, frameW, frameH,
-                p.x - drawW / 2, p.y - drawH / 2, drawW, drawH
+                p.x - drawW / 2, p.y - drawH / 2 + offsetY, drawW, drawH
             );
 
             // 3. 이름표
             ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
             ctx.textAlign = "center";
-            const nameY = p.y - drawH / 2 - 8;
+            const nameY = p.y - baseH / 2 - 8;
 
             const nameWidth = ctx.measureText(p.name).width + 10;
             ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
@@ -647,7 +665,7 @@
     function gameLoop() {
         update();
         drawBackground();
-        updateAndDrawParticles(); // 슬라임 발밑에 파티클이 깔리도록 먼저 렌더링
+        updateAndDrawParticles();
         drawPlayers();
         requestAnimationFrame(gameLoop);
     }
