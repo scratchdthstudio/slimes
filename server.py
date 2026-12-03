@@ -6,19 +6,18 @@ from fastapi.responses import FileResponse
 
 app = FastAPI()
 
-# static 폴더 정적 파일 서빙
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 players = {}
 connections = {}
-current_youtube_id = None  # 현재 방에서 재생 중인 유튜브 영상 ID
+foods = {}  # 바닥에 생성된 먹이 목록 {food_id: {id, x, y}}
+current_youtube_id = None
 
 @app.get("/")
 async def get_index():
     return FileResponse("static/index.html")
 
 async def broadcast(message: dict):
-    """접속한 모든 클라이언트에게 메시지 브로드캐스트"""
     data = json.dumps(message)
     for connection in list(connections.values()):
         try:
@@ -46,18 +45,19 @@ async def websocket_endpoint(websocket: WebSocket):
                     "name": name,
                     "x": 400,
                     "y": 300,
-                    "dir": 0,       # 0: 아래, 1: 위, 2: 왼쪽, 3: 오른쪽
+                    "dir": 0,
                     "moving": False,
+                    "digging": False,
+                    "boosted": False,
                     "chat": ""
                 }
-                # 본인에게 ID, 접속자 목록, 현재 재생 중인 유튜브 정보 전송
                 await websocket.send_text(json.dumps({
                     "type": "init",
                     "id": player_id,
                     "players": players,
+                    "foods": foods,
                     "youtube_id": current_youtube_id
                 }))
-                # 다른 유저들에게 신규 입장 알림
                 await broadcast({
                     "type": "player_joined",
                     "player": players[player_id]
@@ -69,13 +69,44 @@ async def websocket_endpoint(websocket: WebSocket):
                     players[player_id]["y"] = data["y"]
                     players[player_id]["dir"] = data["dir"]
                     players[player_id]["moving"] = data["moving"]
+                    players[player_id]["digging"] = data.get("digging", False)
+                    players[player_id]["boosted"] = data.get("boosted", False)
                     await broadcast({
                         "type": "player_moved",
                         "id": player_id,
                         "x": data["x"],
                         "y": data["y"],
                         "dir": data["dir"],
-                        "moving": data["moving"]
+                        "moving": data["moving"],
+                        "digging": players[player_id]["digging"],
+                        "boosted": players[player_id]["boosted"]
+                    })
+
+            elif msg_type == "spawn_food":
+                # 땅 파기 완료 후 먹이 생성
+                food_id = str(uuid.uuid4())
+                food_item = {
+                    "id": food_id,
+                    "x": data["x"],
+                    "y": data["y"]
+                }
+                foods[food_id] = food_item
+                await broadcast({
+                    "type": "food_spawned",
+                    "food": food_item
+                })
+
+            elif msg_type == "eat_food":
+                # 먹이 섭취 처리 (중복 섭취 방지)
+                food_id = data.get("food_id")
+                if food_id in foods:
+                    eaten_food = foods.pop(food_id)
+                    await broadcast({
+                        "type": "food_eaten",
+                        "food_id": food_id,
+                        "player_id": player_id,
+                        "x": eaten_food["x"],
+                        "y": eaten_food["y"]
                     })
 
             elif msg_type == "chat":
