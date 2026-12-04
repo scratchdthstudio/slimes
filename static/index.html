@@ -21,11 +21,21 @@
     <div id="top-left-ui" style="display: none;">
         <button id="sound-toggle">🔊 효과음 켜짐</button>
         <div id="controls-guide">
-            <b>이동:</b> 방향키/WASD &nbsp;|&nbsp; <b>슬롯:</b> 1~5번<br>
+            <b>이동:</b> 방향키/WASD &nbsp;|&nbsp; <b>슬롯:</b> 1~6번<br>
             <b>버리기:</b> Q &nbsp;|&nbsp; <b>줍기:</b> E &nbsp;|&nbsp; <b>열매먹기:</b> F<br>
             <b>밭 개간:</b> Shift 꾹 &nbsp;|&nbsp; <b>상호작용:</b> Space<br>
             <b>상태:</b> <span id="terrain-badge">평지</span>
         </div>
+    </div>
+
+    <div id="survival-hud" style="display: none;">
+        <span class="hud-label">배고픔</span>
+        <span id="hunger-pips"></span>
+        <span id="hunger-value">5/5</span>
+        <span class="hud-divider"></span>
+        <img id="gold-icon" src="/static/Sprite-0004.png" alt="골드">
+        <span id="gold-count">0</span>
+        <button id="split-button" disabled>30일마다 분열</button>
     </div>
 
     <!-- 간편 물주기 창 -->
@@ -79,8 +89,26 @@
 
     <!-- 완공된 상점 모달 -->
     <div id="shop-modal">
-        <h3>🏪 슬라임 마을 상점</h3>
-        <p>축하합니다! 첫 번째 3×3 건축물인 <b>상점</b>이 완공되었습니다.<br>마을 슬라임들이 모여 거래할 수 있는 멋진 거점입니다!</p>
+        <h3>🏪 나무 상점</h3>
+        <div class="shop-wallet"><img src="/static/Sprite-0004.png" alt="골드"><span id="shop-gold-count">0</span> 골드</div>
+        <section class="shop-section">
+            <h4>판매하기</h4>
+            <div class="shop-row">
+                <span>🍒 열매 <small>(보유 <b id="shop-berry-count">0</b>)</small></span>
+                <button id="sell-berry-btn">1개 판매 · 1골드</button>
+            </div>
+            <div class="shop-row">
+                <span>🪵 원목 <small>(보유 <b id="shop-log-count">0</b>)</small></span>
+                <button id="sell-log-btn">1개 판매 · 5골드</button>
+            </div>
+        </section>
+        <section class="shop-section">
+            <h4>구매하기</h4>
+            <div class="shop-row">
+                <span>🌱 묘목 <small>30골드</small></span>
+                <button id="buy-sapling-btn">묘목 1개 구매</button>
+            </div>
+        </section>
         <button id="close-shop-btn">닫기 (ESC)</button>
     </div>
 

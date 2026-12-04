@@ -1,7 +1,7 @@
 // 웹소켓 접속 및 서버 메시지 처리
 import { initAudio, playBerryBoostSound, playBuildCompleteSound, playChatSound, playJoinSound, playMorningChime, playPlantSound, playTillCompleteSound, playTreeFallSound, playWaterCompleteSound } from "./audio.js";
 import { TILE_SIZE } from "./config.js";
-import { chatBar, inventoryBar, joinBtn, loginOverlay, nicknameInput, timeHud, topLeftUi, youtubePanel } from "./dom.js";
+import { chatBar, inventoryBar, joinBtn, loginOverlay, nicknameInput, survivalHud, timeHud, topLeftUi, youtubePanel } from "./dom.js";
 import { spawnBerryHarvestParticles, spawnDigParticles, spawnNotice, spawnWaterParticles, spawnWoodChipParticles } from "./effects.js";
 import { addInventoryItem, getHeldItem, renderInventoryUI } from "./inventory.js";
 import { state } from "./state.js";
@@ -22,6 +22,7 @@ export function joinGame() {
         youtubePanel.style.display = "flex";
         topLeftUi.style.display = "flex";
         timeHud.style.display = "flex";
+        survivalHud.style.display = "flex";
         inventoryBar.style.display = "flex";
         renderInventoryUI();
         playJoinSound();
@@ -44,6 +45,7 @@ export function joinGame() {
             if (data.game_time) {
                 state.gameDay = data.game_time.day;
                 state.gameHour = data.game_time.hour;
+                state.lastHungerDay = data.game_time.day;
                 updateTimeHud();
             }
             if (data.youtube_id) {
@@ -54,14 +56,17 @@ export function joinGame() {
             state.gameHour = data.hour;
             updateTimeHud();
         } else if (data.type === "new_day_growth") {
+            const daysPassed = Math.max(0, data.day - state.lastHungerDay);
             state.gameDay = data.day;
             state.gameHour = data.hour;
+            state.hunger = Math.max(0, state.hunger - daysPassed);
+            state.lastHungerDay = data.day;
             state.farmlands = data.farmlands || {};
             state.trees = data.trees || {};
             updateTimeHud();
             playMorningChime();
             if (state.myId && state.players[state.myId]) {
-                spawnNotice(state.players[state.myId].x, state.players[state.myId].y, `🌅 Day ${state.gameDay} 아침이 밝았습니다!`, "#ffeaa7");
+                spawnNotice(state.players[state.myId].x, state.players[state.myId].y, `🌅 Day ${state.gameDay} 아침! 배고픔 ${state.hunger}/5`, "#ffeaa7");
             }
         } else if (data.type === "player_joined") {
             state.players[data.player.id] = data.player;
@@ -97,10 +102,11 @@ export function joinGame() {
                 if (data.harvester_id === state.myId && state.players[state.myId]) {
                     const berries = data.berries_gained || 2;
                     const seeds = data.bonus_seeds || 1;
-                    addInventoryItem("berry", berries);
-                    addInventoryItem("seed", seeds);
+                    const berriesAdded = addInventoryItem("berry", berries);
+                    const seedsAdded = addInventoryItem("seed", seeds);
                     state.players[state.myId].held_item = getHeldItem();
-                    spawnNotice(state.players[state.myId].x, state.players[state.myId].y, `🍒 열매 ${berries}개 · 🌱 씨앗 ${seeds}개 획득!`, "#ff6b81");
+                    const overflow = berriesAdded < berries || seedsAdded < seeds ? " (소지 한도로 일부 놓침)" : "";
+                    spawnNotice(state.players[state.myId].x, state.players[state.myId].y, `🍒 열매 ${berriesAdded}개 · 🌱 씨앗 ${seedsAdded}개 획득!${overflow}`, "#ff6b81");
                 }
             }
         } else if (data.type === "tree_updated") {
@@ -118,14 +124,14 @@ export function joinGame() {
                 if (data.chopper_id === state.myId && state.players[state.myId]) {
                     const logs = data.logs_gained || 2;
                     const saplings = data.saplings_gained || 0;
-                    addInventoryItem("log", logs);
+                    const logsAdded = addInventoryItem("log", logs);
                     if (saplings > 0) {
                         addInventoryItem("sapling", saplings);
                     }
                     state.players[state.myId].held_item = getHeldItem();
                     const msg = saplings > 0
-                        ? `🪵 원목 ${logs}개 · 🌲 묘목 ${saplings}개 획득!`
-                        : `🪵 벌목 완료! 원목 ${logs}개 획득!`;
+                        ? `🪵 원목 ${logsAdded}개 · 🌲 묘목 ${saplings}개 획득!`
+                        : `🪵 벌목 완료! 원목 ${logsAdded}개 획득!`;
                     spawnNotice(state.players[state.myId].x, state.players[state.myId].y, msg, "#ffeaa7");
                 }
             }
@@ -141,8 +147,8 @@ export function joinGame() {
                 const gainedTexts = [];
                 const nameMap = { seed: "씨앗", sapling: "묘목", log: "원목", berry: "열매" };
                 for (const [itemId, count] of Object.entries(data.items)) {
-                    addInventoryItem(itemId, count);
-                    gainedTexts.push(`${nameMap[itemId] || itemId} ${count}개`);
+                    const added = addInventoryItem(itemId, count);
+                    gainedTexts.push(`${nameMap[itemId] || itemId} ${added}개`);
                 }
                 state.players[state.myId].held_item = getHeldItem();
                 playPlantSound();

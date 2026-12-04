@@ -13,9 +13,15 @@ export function update(dt) {
 
     const me = state.players[state.myId];
     const now = Date.now();
-    const isBoosted = now < state.speedBoostUntil;
-    me.boosted = isBoosted;
+    const isBoosted = false;
+    me.boosted = false;
     me.held_item = getHeldItem();
+
+    if (state.hunger <= 0) {
+        if (state.isWateringMode) stopWateringMinigame();
+        if (state.isChoppingMode) stopChoppingMinigame();
+        state.digProgress = 0;
+    }
 
     const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
     const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
@@ -97,7 +103,7 @@ export function update(dt) {
             stopChoppingMinigame();
         }
     } else if (craftModal.style.display !== "block" && shopModal.style.display !== "block") {
-        const shiftPressed = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
+        const shiftPressed = state.hunger > 0 && !!(keys["ShiftLeft"] || keys["ShiftRight"]);
 
         if (shiftPressed) {
             if (!terrainInfo.canFarm) {
@@ -137,18 +143,23 @@ export function update(dt) {
         } else {
             state.digProgress = 0;
 
-            if (keys["ArrowDown"] || keys["KeyS"]) { dy += 1; me.dir = 0; }
-            if (keys["ArrowUp"] || keys["KeyW"]) { dy -= 1; me.dir = 1; }
-            if (keys["ArrowLeft"] || keys["KeyA"]) { dx -= 1; me.dir = 2; }
-            if (keys["ArrowRight"] || keys["KeyD"]) { dx += 1; me.dir = 3; }
+            if (state.hunger > 0) {
+                if (keys["ArrowDown"] || keys["KeyS"]) { dy += 1; me.dir = 0; }
+                if (keys["ArrowUp"] || keys["KeyW"]) { dy -= 1; me.dir = 1; }
+                if (keys["ArrowLeft"] || keys["KeyA"]) { dx -= 1; me.dir = 2; }
+                if (keys["ArrowRight"] || keys["KeyD"]) { dx += 1; me.dir = 3; }
+            }
 
             isMoving = (dx !== 0 || dy !== 0);
 
             if (isMoving) {
-                const currentSpeed = isBoosted ? 5.6 : 3.4;
+                const currentSpeed = 3.4;
                 const length = Math.hypot(dx, dy);
-                me.x += (dx / length) * currentSpeed;
-                me.y += (dy / length) * currentSpeed;
+                const moveX = (dx / length) * currentSpeed;
+                const moveY = (dy / length) * currentSpeed;
+
+                if (!collidesWithShop(me.x + moveX, me.y)) me.x += moveX;
+                if (!collidesWithShop(me.x, me.y + moveY)) me.y += moveY;
 
                 me.x = Math.max(25, Math.min(WORLD_WIDTH - 25, me.x));
                 me.y = Math.max(30, Math.min(WORLD_HEIGHT - 25, me.y));
@@ -190,4 +201,33 @@ export function update(dt) {
         }
         state.lastSent = now;
     }
+}
+
+function collidesWithShop(x, y) {
+    const radiusX = 11;
+    const radiusY = 10;
+
+    for (const structure of Object.values(state.structures)) {
+        if (structure.type !== "shop") continue;
+        const left = structure.gx * TILE_SIZE;
+        const top = structure.gy * TILE_SIZE;
+        const right = left + structure.w * TILE_SIZE;
+        const bottom = top + structure.h * TILE_SIZE;
+        const centerX = (left + right) / 2;
+        const solids = [
+            [left + 4, top + 10, right - 4, top + 42],
+            [left + 8, top + 36, left + 22, bottom - 8],
+            [right - 22, top + 36, right - 8, bottom - 8],
+            [left + 8, bottom - 18, centerX - 18, bottom - 7],
+            [centerX + 18, bottom - 18, right - 8, bottom - 7]
+        ];
+
+        for (const [solidLeft, solidTop, solidRight, solidBottom] of solids) {
+            if (x + radiusX > solidLeft && x - radiusX < solidRight &&
+                y + radiusY > solidTop && y - radiusY < solidBottom) {
+                return true;
+            }
+        }
+    }
+    return false;
 }

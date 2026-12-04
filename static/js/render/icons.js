@@ -1,4 +1,7 @@
 // 아이템 도트 아이콘 (인벤토리, 슬라임 몸속, 바닥 드랍 공용)
+const slimeSprite = new Image();
+slimeSprite.src = "/static/Sprite-0003-Sheet.png";
+
 export function drawItemIcon(targetCtx, itemId, cx, cy, scale = 1.0, tintSlime = false) {
     targetCtx.save();
     targetCtx.translate(cx, cy);
@@ -86,6 +89,9 @@ export function drawItemIcon(targetCtx, itemId, cx, cy, scale = 1.0, tintSlime =
 
         targetCtx.fillStyle = tintSlime ? "#f0f4c3" : "#ffdd59";
         targetCtx.fillRect(-2, -1.5, 2, 2);
+    } else if (itemId === "miniSlime" && slimeSprite.complete && slimeSprite.naturalWidth > 0) {
+        const frameSize = slimeSprite.naturalWidth / 5;
+        targetCtx.drawImage(slimeSprite, 0, 0, frameSize, slimeSprite.naturalHeight, -8, -8, 16, 16);
     }
 
     targetCtx.restore();

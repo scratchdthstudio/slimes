@@ -1,6 +1,7 @@
 // 제작대/상점 모달 및 시간 HUD
-import { clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, selectShopBpBtn, shopModal, sunIcon } from "./dom.js";
+import { buySaplingBtn, clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, goldCount, hungerPips, hungerValue, selectShopBpBtn, sellBerryBtn, sellLogBtn, shopBerryCount, shopGoldCount, shopLogCount, shopModal, splitButton, sunIcon } from "./dom.js";
 import { spawnNotice } from "./effects.js";
+import { addInventoryItem, getAvailableCapacity, inventory, renderInventoryUI } from "./inventory.js";
 import { state } from "./state.js";
 
 export function initModals() {
@@ -19,6 +20,79 @@ export function initModals() {
     closeShopBtn.addEventListener("click", () => {
         shopModal.style.display = "none";
     });
+
+    sellBerryBtn.addEventListener("click", () => sellItem("berry", 1, 1));
+    sellLogBtn.addEventListener("click", () => sellItem("log", 5, 1));
+    buySaplingBtn.addEventListener("click", buySapling);
+    splitButton.addEventListener("click", splitSlime);
+    updateSurvivalHud();
+    renderShopUi();
+}
+
+function sellItem(itemId, price, amount) {
+    if (state.hunger <= 0 || shopModal.style.display !== "block") return;
+    const slot = inventory.find(item => item.id === itemId);
+    if (!slot || slot.count < amount) return;
+
+    slot.count -= amount;
+    state.gold += price * amount;
+    renderInventoryUI();
+    renderShopUi();
+    updateSurvivalHud();
+}
+
+function buySapling() {
+    if (state.hunger <= 0 || shopModal.style.display !== "block" || state.gold < 30 ||
+        getAvailableCapacity() < 1) return;
+
+    const added = addInventoryItem("sapling", 1);
+    if (added !== 1) return;
+    state.gold -= 30;
+    renderShopUi();
+    updateSurvivalHud();
+}
+
+function splitSlime() {
+    if (state.hunger <= 0 || state.gameDay < 30) return;
+    const milestone = Math.floor(state.gameDay / 30) * 30;
+    if (milestone <= state.lastSplitMilestone || getAvailableCapacity() < 1) return;
+
+    if (addInventoryItem("miniSlime", 1) !== 1) return;
+    state.lastSplitMilestone = milestone;
+    updateSurvivalHud();
+    if (state.myId && state.players[state.myId]) {
+        const me = state.players[state.myId];
+        spawnNotice(me.x, me.y, "분열 성공! 미니 슬라임을 얻었습니다.", "#a3cb38");
+    }
+}
+
+export function updateSurvivalHud() {
+    hungerPips.innerHTML = "";
+    for (let i = 0; i < 5; i++) {
+        const pip = document.createElement("span");
+        pip.className = "hunger-pip" + (i < state.hunger ? " filled" : "");
+        hungerPips.appendChild(pip);
+    }
+    hungerValue.textContent = `${state.hunger}/5`;
+    goldCount.textContent = state.gold;
+
+    const milestone = Math.floor(state.gameDay / 30) * 30;
+    const canSplit = state.hunger > 0 && state.gameDay >= 30 && milestone > state.lastSplitMilestone &&
+        getAvailableCapacity() >= 1;
+    splitButton.disabled = !canSplit;
+    splitButton.textContent = canSplit ? "분열 가능!" : "30일마다 분열";
+    renderShopUi();
+}
+
+export function renderShopUi() {
+    const berries = inventory.find(item => item.id === "berry").count;
+    const logs = inventory.find(item => item.id === "log").count;
+    shopGoldCount.textContent = state.gold;
+    shopBerryCount.textContent = berries;
+    shopLogCount.textContent = logs;
+    sellBerryBtn.disabled = state.hunger <= 0 || berries < 1;
+    sellLogBtn.disabled = state.hunger <= 0 || logs < 1;
+    buySaplingBtn.disabled = state.hunger <= 0 || state.gold < 30 || getAvailableCapacity() < 1;
 }
 
 export function updateTimeHud() {
@@ -45,4 +119,5 @@ export function updateTimeHud() {
     sunIcon.textContent = icon;
     dayText.textContent = `Day ${state.gameDay}`;
     clockText.textContent = `${timeStr} (${period})`;
+    updateSurvivalHud();
 }

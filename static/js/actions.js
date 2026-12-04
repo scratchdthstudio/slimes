@@ -6,10 +6,11 @@ import { spawnBerryHarvestParticles, spawnNotice } from "./effects.js";
 import { getHeldItem, inventory, renderInventoryUI } from "./inventory.js";
 import { hitChopTree, startChoppingMinigame, startWateringMinigame } from "./minigames.js";
 import { state } from "./state.js";
+import { renderShopUi, updateSurvivalHud } from "./ui.js";
 import { getBlueprintAt, getStructureAt } from "./world.js";
 
 export function handleDropItem() {
-    if (!state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
+    if (state.hunger <= 0 || !state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
     const me = state.players[state.myId];
     const slot = inventory[state.selectedSlot];
 
@@ -39,7 +40,7 @@ export function handleDropItem() {
 }
 
 export function handlePickupItems() {
-    if (!state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
+    if (state.hunger <= 0 || !state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
     const me = state.players[state.myId];
     const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
     const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
@@ -48,6 +49,17 @@ export function handlePickupItems() {
     if (!state.droppedItems[key] || Object.keys(state.droppedItems[key]).length === 0) {
         spawnNotice(me.x, me.y, "바닥에 주울 아이템이 없습니다.", "#dfe6e9");
         return;
+    }
+
+    if (state.hunger <= 3) {
+        const needed = Object.entries(state.droppedItems[key])
+            .reduce((total, [itemId, count]) => total + (inventory.some(slot => slot.id === itemId) ? count : 0), 0);
+        const carried = inventory.reduce((total, slot) => total + (slot.count === null ? 0 : slot.count), 0);
+        if (carried + needed > 2) {
+            spawnNotice(me.x, me.y, "배고파서 아이템을 2개까지만 들 수 있습니다!", "#ff7675");
+            playErrorSound();
+            return;
+        }
     }
 
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
@@ -60,7 +72,7 @@ export function handlePickupItems() {
 }
 
 export function handleEatBerry() {
-    if (!state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
+    if (state.hunger <= 0 || !state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
     const me = state.players[state.myId];
     const held = getHeldItem();
 
@@ -70,17 +82,23 @@ export function handleEatBerry() {
         return;
     }
 
+    if (state.hunger >= 5) {
+        spawnNotice(me.x, me.y, "배고픔이 이미 가득 찼습니다.", "#ffeaa7");
+        return;
+    }
+
     inventory[4].count -= 1;
     renderInventoryUI();
     me.held_item = getHeldItem();
-    state.speedBoostUntil = Date.now() + 10000;
+    state.hunger = Math.min(5, state.hunger + 1);
+    updateSurvivalHud();
     spawnBerryHarvestParticles(me.x, me.y);
     playBerryBoostSound();
-    spawnNotice(me.x, me.y, "🍒 냠냠! 10초간 이동속도 대폭 증가!", "#ff6b81");
+    spawnNotice(me.x, me.y, "🍒 냠냠! 배고픔이 1 회복되었습니다.", "#ff6b81");
 }
 
 export function handleSpaceInteraction() {
-    if (!state.myId || !state.players[state.myId] || state.isWateringMode) return;
+    if (state.hunger <= 0 || !state.myId || !state.players[state.myId] || state.isWateringMode) return;
 
     if (state.isChoppingMode) {
         hitChopTree();
@@ -137,6 +155,7 @@ export function handleSpaceInteraction() {
         if (struct.type === "workbench") {
             craftModal.style.display = "block";
         } else if (struct.type === "shop") {
+            renderShopUi();
             shopModal.style.display = "block";
         }
         return;

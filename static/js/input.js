@@ -47,8 +47,10 @@ export function initInput() {
             return;
         }
 
+        if (state.hunger <= 0) return;
+
         if (!state.isWateringMode && !state.isChoppingMode && loginOverlay.style.display === "none") {
-            if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code)) {
+            if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6"].includes(e.code)) {
                 const idx = parseInt(e.code.replace("Digit", ""), 10) - 1;
                 selectInventorySlot(idx);
                 return;

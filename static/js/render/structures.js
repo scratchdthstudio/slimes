@@ -63,61 +63,58 @@ export function drawStructureEntity(s) {
         const ph = s.h * TILE_SIZE;
         const cx = px + pw / 2;
 
-        // 상점 전체 그림자
-        ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
-        ctx.fillRect(px + 6, py + ph - 10, pw - 12, 12);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+        ctx.fillRect(px + 5, py + ph - 8, pw - 10, 12);
 
-        // 목조 건물 벽체
-        ctx.fillStyle = "#d4a373";
-        ctx.fillRect(px + 10, py + 36, pw - 20, ph - 44);
-        ctx.strokeStyle = "#5d4037";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(px + 10, py + 36, pw - 20, ph - 44);
+        // 통나무 벽과 나무 기둥
+        ctx.fillStyle = "#bd8750";
+        ctx.fillRect(px + 10, py + 38, pw - 20, ph - 46);
+        ctx.fillStyle = "#80502f";
+        ctx.fillRect(px + 9, py + 38, 9, ph - 46);
+        ctx.fillRect(px + pw - 18, py + 38, 9, ph - 46);
+        ctx.fillRect(px + 18, py + 42, pw - 36, 4);
+        ctx.fillRect(px + 18, py + 57, pw - 36, 3);
+        ctx.fillRect(px + 18, py + 73, pw - 36, 3);
+        ctx.fillRect(px + 18, py + 89, pw - 36, 3);
 
-        // 나무 기둥
-        ctx.fillStyle = "#6d4c41";
-        ctx.fillRect(px + 10, py + 36, 8, ph - 44);
-        ctx.fillRect(px + pw - 18, py + 36, 8, ph - 44);
+        // 중앙 출입구는 비워 두어 슬라임이 드나들 수 있게 한다.
+        ctx.fillStyle = "#382519";
+        ctx.fillRect(cx - 16, py + ph - 48, 32, 40);
+        ctx.fillStyle = "#a36e3e";
+        ctx.fillRect(cx - 20, py + ph - 49, 4, 41);
+        ctx.fillRect(cx + 16, py + ph - 49, 4, 41);
 
-        // 진열대 & 열매 바구니
-        ctx.fillStyle = "#8d6e63";
-        ctx.fillRect(px + 22, py + ph - 32, pw - 44, 14);
-        ctx.fillStyle = "#ff3f34";
+        // 나무 판자를 겹쳐 만든 박공지붕
+        ctx.fillStyle = "#704629";
         ctx.beginPath();
-        ctx.arc(px + 34, py + ph - 34, 4, 0, Math.PI * 2);
-        ctx.arc(px + 42, py + ph - 34, 4, 0, Math.PI * 2);
-        ctx.arc(px + pw - 36, py + ph - 34, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 지붕 (청록색 & 크림색 스트라이프 차양)
-        ctx.fillStyle = "#0097e6";
-        ctx.beginPath();
-        ctx.moveTo(px + 4, py + 40);
-        ctx.lineTo(px + 18, py + 10);
-        ctx.lineTo(px + pw - 18, py + 10);
-        ctx.lineTo(px + pw - 4, py + 40);
+        ctx.moveTo(px + 3, py + 42);
+        ctx.lineTo(px + 22, py + 9);
+        ctx.lineTo(px + pw - 22, py + 9);
+        ctx.lineTo(px + pw - 3, py + 42);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "#192a56";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#4a2d1c";
+        ctx.lineWidth = 3;
         ctx.stroke();
-
-        // 차양 물결 장식
-        for (let i = 0; i < 6; i++) {
-            ctx.fillStyle = i % 2 === 0 ? "#00a8ff" : "#f5f6fa";
-            ctx.fillRect(px + 8 + i * 17.3, py + 36, 17.3, 8);
+        ctx.strokeStyle = "#95643a";
+        ctx.lineWidth = 2;
+        for (let row = 0; row < 3; row++) {
+            const inset = row * 5;
+            ctx.beginPath();
+            ctx.moveTo(px + 12 + inset, py + 34 - row * 8);
+            ctx.lineTo(px + pw - 12 - inset, py + 34 - row * 8);
+            ctx.stroke();
         }
 
-        // 상점 간판
-        ctx.fillStyle = "#2f3640";
-        ctx.fillRect(cx - 26, py + 16, 52, 16);
-        ctx.strokeStyle = "#ffeaa7";
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(cx - 26, py + 16, 52, 16);
-
-        ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
+        // 나무 간판
+        ctx.fillStyle = "#56351f";
+        ctx.fillRect(cx - 25, py + 19, 50, 15);
+        ctx.strokeStyle = "#c4935c";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx - 25, py + 19, 50, 15);
+        ctx.font = "bold 10px 'Malgun Gothic', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillStyle = "#ffeaa7";
-        ctx.fillText("SHOP", cx, py + 28);
+        ctx.fillStyle = "#f0d2a0";
+        ctx.fillText("나무 상점", cx, py + 30);
     }
 }
