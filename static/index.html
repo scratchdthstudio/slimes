@@ -93,52 +93,67 @@
         #clock-text { color: #ffffff; }
         #sun-icon { font-size: 15px; }
 
-        /* 간편 물주기 미니게임 창 */
-        #watering-modal {
+        /* 물주기 / 벌목 공통 액션 미니게임 모달 */
+        .action-modal {
             position: absolute;
             top: 50%;
             left: 50%;
-            transform: translate(-50%, -135%);
-            background: rgba(25, 34, 43, 0.92);
+            transform: translate(-50%, -138%);
+            background: rgba(25, 34, 43, 0.93);
             border: 2px solid #3498db;
             border-radius: 12px;
             padding: 12px 18px;
-            width: 240px;
+            width: 245px;
             text-align: center;
             color: white;
             z-index: 15;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
             display: none;
         }
-        #watering-title {
+        #chopping-modal {
+            border-color: #e67e22;
+        }
+        .modal-title {
             font-size: 13px;
-            color: #74b9ff;
             font-weight: bold;
             margin-bottom: 8px;
         }
-        #target-key-box {
+        #watering-title { color: #74b9ff; }
+        #chopping-title { color: #fab1a0; }
+
+        .key-badge {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 48px;
-            height: 48px;
+            min-width: 48px;
+            height: 44px;
+            padding: 0 12px;
             background: #0984e3;
             border: 3px solid #dfe6e9;
             border-radius: 10px;
-            font-size: 24px;
+            font-size: 20px;
             font-weight: bold;
             color: #ffffff;
             margin-bottom: 8px;
             box-shadow: 0 4px 0 #2d3436;
-            transition: transform 0.08s, background 0.1s;
+            transition: transform 0.06s, background 0.08s;
         }
-        #target-key-box.holding {
+        .key-badge.holding {
             transform: translateY(3px);
             box-shadow: 0 1px 0 #2d3436;
             background: #00cec9;
             border-color: #ffeaa7;
         }
-        #water-bar-bg {
+        #chop-key-box {
+            background: #d35400;
+            font-size: 16px;
+        }
+        #chop-key-box.hit {
+            transform: scale(0.92) translateY(3px);
+            background: #e17055;
+            border-color: #ffeaa7;
+        }
+        .bar-bg {
             width: 100%;
             height: 12px;
             background: #2d3436;
@@ -153,7 +168,13 @@
             background: linear-gradient(90deg, #0984e3, #00cec9);
             transition: width 0.05s linear;
         }
-        #watering-sub {
+        #chop-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #e67e22, #f1c40f);
+            transition: width 0.06s ease-out;
+        }
+        .modal-sub {
             font-size: 11px;
             color: #b2bec3;
         }
@@ -175,8 +196,8 @@
         }
         .inv-slot {
             position: relative;
-            width: 48px;
-            height: 48px;
+            width: 50px;
+            height: 50px;
             background: rgba(47, 54, 64, 0.9);
             border: 2px solid #576574;
             border-radius: 8px;
@@ -349,19 +370,29 @@
         <button id="sound-toggle">🔊 효과음 켜짐</button>
         <div id="controls-guide">
             <b>이동:</b> 방향키/WASD &nbsp;|&nbsp; <b>도구 선택:</b> 1~5번<br>
-            <b>밭 개간:</b> Shift 꾹 &nbsp;|&nbsp; <b>사용/수확:</b> Space<br>
+            <b>밭 개간:</b> Shift 꾹 &nbsp;|&nbsp; <b>심기·물·벌목·수확:</b> Space<br>
             <b>상태:</b> <span id="terrain-badge">평지</span>
         </div>
     </div>
 
     <!-- 간편 물주기 창 -->
-    <div id="watering-modal">
-        <div id="watering-title">💧 키를 꾹 눌러 물주기!</div>
-        <div id="target-key-box">A</div>
-        <div id="water-bar-bg">
+    <div id="watering-modal" class="action-modal">
+        <div id="watering-title" class="modal-title">💧 키를 꾹 눌러 물주기!</div>
+        <div id="target-key-box" class="key-badge">A</div>
+        <div class="bar-bg">
             <div id="water-bar-fill"></div>
         </div>
-        <div id="watering-sub">0% (금방 채워집니다!)</div>
+        <div id="watering-sub" class="modal-sub">0% (취소: ESC)</div>
+    </div>
+
+    <!-- 벌목 미니게임 창 -->
+    <div id="chopping-modal" class="action-modal">
+        <div id="chopping-title" class="modal-title">🪓 Space를 연타해 벌목하기!</div>
+        <div id="chop-key-box" class="key-badge">SPACE</div>
+        <div class="bar-bg">
+            <div id="chop-bar-fill"></div>
+        </div>
+        <div id="chopping-sub" class="modal-sub">0% (취소: ESC)</div>
     </div>
 
     <!-- 유튜브 주크박스 패널 -->
@@ -415,6 +446,7 @@
     let myId = null;
     let players = {};
     let farmlands = {};
+    let trees = {};
     const keys = {};
 
     let gameDay = 1;
@@ -425,21 +457,29 @@
     // ==========================================
     const inventoryBar = document.getElementById("inventory-bar");
 
-    // 5칸 인벤토리 정의 (count: null이면 무한 사용 도구)
+    // 5칸 인벤토리 정의 (1: 물양동이, 2: 씨앗, 3: 묘목, 4: 원목)
     const inventory = [
-        { id: "bucket", name: "물양동이", count: null },
-        { id: "seed",   name: "씨앗",     count: 5 },
-        null,
-        null,
+        { id: "bucket",  name: "물양동이", count: null },
+        { id: "seed",    name: "씨앗",     count: 5 },
+        { id: "sapling", name: "묘목",     count: 3 },
+        { id: "log",     name: "원목",     count: 0 },
         null
     ];
-    let selectedSlot = 0; // 기본 1번 슬롯(물양동이) 선택
+    let selectedSlot = 0;
 
     function getHeldItem() {
         const slot = inventory[selectedSlot];
         if (!slot) return null;
         if (slot.count !== null && slot.count <= 0) return null;
         return slot.id;
+    }
+
+    function addInventoryItem(itemId, amount) {
+        const slot = inventory.find(s => s && s.id === itemId);
+        if (slot && slot.count !== null) {
+            slot.count += amount;
+            renderInventoryUI();
+        }
     }
 
     function renderInventoryUI() {
@@ -455,8 +495,8 @@
             numSpan.textContent = i + 1;
             div.appendChild(numSpan);
 
+            // 원목(log)은 0개일 때는 비어 보이고 1개 이상 획득 시 표시
             if (slot && (slot.count === null || slot.count > 0)) {
-                // 미니 캔버스 아이콘 그리기
                 const iconCanvas = document.createElement("canvas");
                 iconCanvas.width = 24;
                 iconCanvas.height = 24;
@@ -489,23 +529,19 @@
         }
     }
 
-    // 아이템 도트 아이콘 그리기 함수 (인벤토리 UI & 슬라임 몸속 공용)
-    // tintSlime = true 일 때 슬라임 체액과 섞인 듯한 연두빛 색감으로 렌더링
+    // 아이템 도트 아이콘 그리기 (인벤토리 UI & 슬라임 몸속 흡수 공용)
     function drawItemIcon(targetCtx, itemId, cx, cy, scale = 1.0, tintSlime = false) {
         targetCtx.save();
         targetCtx.translate(cx, cy);
         targetCtx.scale(scale, scale);
 
         if (itemId === "bucket") {
-            // 물 양동이 도트 그래픽
-            // 손잡이
             targetCtx.strokeStyle = tintSlime ? "#b8e994" : "#dcdde1";
             targetCtx.lineWidth = 1.6;
             targetCtx.beginPath();
             targetCtx.arc(0, -3, 5.5, Math.PI, 0);
             targetCtx.stroke();
 
-            // 양동이 본체 (슬라임 내부에 들어가면 연두빛이 감도는 청록/회색으로 변화)
             targetCtx.fillStyle = tintSlime ? "#6ab04c" : "#718093";
             targetCtx.beginPath();
             targetCtx.moveTo(-6, -3);
@@ -515,15 +551,12 @@
             targetCtx.closePath();
             targetCtx.fill();
 
-            // 양동이 테두리 띠
             targetCtx.fillStyle = tintSlime ? "#badc58" : "#a4b0be";
             targetCtx.fillRect(-6.5, -3, 13, 2);
 
-            // 안에 담긴 물빛
             targetCtx.fillStyle = tintSlime ? "#7ed6df" : "#3498db";
             targetCtx.fillRect(-4.5, -1, 9, 2);
         } else if (itemId === "seed") {
-            // 씨앗 도트 그래픽 (#ffcc99 베이스, 슬라임 내부에 들어가면 연두빛이 감도는 황연두색으로 변화)
             targetCtx.fillStyle = tintSlime ? "#95a546" : "#8a5a24";
             targetCtx.beginPath();
             targetCtx.arc(0, 0, 5.2, 0, Math.PI * 2);
@@ -534,9 +567,49 @@
             targetCtx.arc(0, 0, 3.8, 0, Math.PI * 2);
             targetCtx.fill();
 
-            // 씨앗 반짝임
             targetCtx.fillStyle = tintSlime ? "#f6f9d2" : "#ffffff";
             targetCtx.fillRect(-1.5, -1.5, 1.5, 1.5);
+        } else if (itemId === "sapling") {
+            // 나무 묘목 도트 아이콘
+            // 뿌리 흙뭉치
+            targetCtx.fillStyle = tintSlime ? "#6a8a3a" : "#795548";
+            targetCtx.beginPath();
+            targetCtx.arc(0, 5, 4, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            // 작은 줄기
+            targetCtx.fillStyle = tintSlime ? "#789e3c" : "#8d6e63";
+            targetCtx.fillRect(-1.2, -2, 2.4, 7);
+
+            // 묘목 잎사귀
+            targetCtx.fillStyle = tintSlime ? "#badc58" : "#2ecc71";
+            targetCtx.beginPath();
+            targetCtx.arc(0, -4, 4.5, 0, Math.PI * 2);
+            targetCtx.arc(-3.5, -2, 3, 0, Math.PI * 2);
+            targetCtx.arc(3.5, -2, 3, 0, Math.PI * 2);
+            targetCtx.fill();
+        } else if (itemId === "log") {
+            // 나무 원목 통나무 아이콘
+            targetCtx.fillStyle = tintSlime ? "#6d8c3a" : "#6d4c41";
+            targetCtx.beginPath();
+            targetCtx.roundRect(-7, -4, 14, 8, 2);
+            targetCtx.fill();
+
+            // 나무 껍질 결
+            targetCtx.fillStyle = tintSlime ? "#58732d" : "#4e342e";
+            targetCtx.fillRect(-5, -1.5, 8, 1.2);
+            targetCtx.fillRect(-4, 1.5, 7, 1.2);
+
+            // 우측 나이테 단면
+            targetCtx.fillStyle = tintSlime ? "#d4ef7a" : "#e6c280";
+            targetCtx.beginPath();
+            targetCtx.ellipse(5.5, 0, 2.5, 3.8, 0, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            targetCtx.fillStyle = tintSlime ? "#8fa844" : "#a1887f";
+            targetCtx.beginPath();
+            targetCtx.arc(5.5, 0, 1, 0, Math.PI * 2);
+            targetCtx.fill();
         }
 
         targetCtx.restore();
@@ -714,6 +787,60 @@
         filter.connect(gain);
         gain.connect(audioCtx.destination);
         noise.start(now);
+    }
+
+    // 벌목 타격음 ("탁! 퍽!")
+    function playChopHitSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.08);
+
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+    }
+
+    // 나무 쓰러짐 & 원목 획득음 ("우르르 쿵! 띠링~")
+    function playTreeFallSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        // 묵직한 쓰러짐 소리
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.25);
+
+        gain.gain.setValueAtTime(0.26, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+
+        // 획득 맑은 종소리
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "triangle";
+            const st = now + 0.1 + idx * 0.06;
+            o.frequency.setValueAtTime(freq, st);
+            g.gain.setValueAtTime(0.2, st);
+            g.gain.exponentialRampToValueAtTime(0.001, st + 0.18);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(st);
+            o.stop(st + 0.18);
+        });
     }
 
     function playTillCompleteSound() {
@@ -948,6 +1075,25 @@
         }
     }
 
+    function spawnWoodChipParticles(x, y, count = 8) {
+        const colors = ["#d4a373", "#8d6e63", "#5d4037", "#2ecc71", "#27ae60"];
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 3.6 + 1.2;
+            particles.push({
+                x: x + (Math.random() - 0.5) * 14,
+                y: y - 6 + (Math.random() - 0.5) * 12,
+                vx: Math.cos(angle) * speed,
+                vy: -Math.random() * 3.8 - 1.2,
+                gravity: 0.22,
+                size: Math.random() * 4.5 + 2.5,
+                alpha: 1.0,
+                decay: 0.028,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+    }
+
     function spawnWaterParticles(x, y, count = 4) {
         const colors = ["#74b9ff", "#0984e3", "#81ecec", "#ffffff"];
         for (let i = 0; i < count; i++) {
@@ -1148,6 +1294,7 @@
                 myId = data.id;
                 players = data.players;
                 farmlands = data.farmlands || {};
+                trees = data.trees || {};
                 if (data.map_seed) {
                     generateWorldTerrain(data.map_seed);
                 }
@@ -1167,6 +1314,7 @@
                 gameDay = data.day;
                 gameHour = data.hour;
                 farmlands = data.farmlands || {};
+                trees = data.trees || {};
                 updateTimeHud();
                 playMorningChime();
                 if (myId && players[myId]) {
@@ -1183,6 +1331,7 @@
                     players[data.id].moving = data.moving;
                     players[data.id].digging = data.digging;
                     players[data.id].watering = data.watering;
+                    players[data.id].chopping = data.chopping;
                     players[data.id].boosted = data.boosted;
                     players[data.id].held_item = data.held_item;
                 }
@@ -1204,12 +1353,29 @@
                     playBerryBoostSound();
                     if (data.harvester_id === myId && players[myId]) {
                         speedBoostUntil = Date.now() + 10000;
-                        // 씨앗 1~2개 인벤토리에 추가
                         const gained = data.bonus_seeds || 1;
-                        inventory[1].count += gained;
-                        renderInventoryUI();
+                        addInventoryItem("seed", gained);
                         players[myId].held_item = getHeldItem();
                         spawnNotice(players[myId].x, players[myId].y, `🍒 열매 수확! 신속 + 씨앗 ${gained}개 획득!`, "#ff6b81");
+                    }
+                }
+            } else if (data.type === "tree_updated") {
+                const cx = data.tree.gx * TILE_SIZE + TILE_SIZE / 2;
+                const cy = data.tree.gy * TILE_SIZE + TILE_SIZE / 2;
+
+                if (data.action === "plant") {
+                    trees[data.key] = data.tree;
+                    spawnDigParticles(cx, cy);
+                    playPlantSound();
+                } else if (data.action === "chop") {
+                    delete trees[data.key];
+                    spawnWoodChipParticles(cx, cy, 22);
+                    playTreeFallSound();
+                    if (data.chopper_id === myId && players[myId]) {
+                        const logs = data.logs_gained || 2;
+                        addInventoryItem("log", logs);
+                        players[myId].held_item = getHeldItem();
+                        spawnNotice(players[myId].x, players[myId].y, `🪵 벌목 완료! 나무 원목 ${logs}개 획득!`, "#ffeaa7");
                     }
                 }
             } else if (data.type === "player_chat") {
@@ -1232,12 +1398,13 @@
     });
 
     // ==========================================
-    // 7. 도구 기반 상호작용 & 초간편 물주기
+    // 7. 상호작용 (씨앗, 물주기, 묘목 심기, 벌목 미니게임)
     // ==========================================
     let digProgress = 0;
     let lastDigEffect = 0;
     let lastWarnTime = 0;
 
+    // 물주기 모달 상태
     const wateringModal = document.getElementById("watering-modal");
     const targetKeyBox = document.getElementById("target-key-box");
     const waterBarFill = document.getElementById("water-bar-fill");
@@ -1251,6 +1418,17 @@
     let lastFrameTime = performance.now();
     let lastWaterEffect = 0;
 
+    // 벌목 모달 상태
+    const choppingModal = document.getElementById("chopping-modal");
+    const chopKeyBox = document.getElementById("chop-key-box");
+    const chopBarFill = document.getElementById("chop-bar-fill");
+    const choppingSub = document.getElementById("chopping-sub");
+
+    let isChoppingMode = false;
+    let choppingTreeKey = null;
+    let chopGauge = 0;
+    let chopStage = 2; // 2: 중간 나무, 3: 대형 나무
+
     function pickRandomLetter(exclude) {
         const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         let next = alphabet[Math.floor(Math.random() * alphabet.length)];
@@ -1263,7 +1441,7 @@
     function startWateringMinigame(tileKey) {
         isWateringMode = true;
         wateringTileKey = tileKey;
-        waterGauge = 15; // 시작 게이지 15%
+        waterGauge = 15;
         targetLetter = pickRandomLetter("");
         lastKeyChangeTime = Date.now();
 
@@ -1280,61 +1458,153 @@
         wateringModal.style.display = "none";
     }
 
+    function startChoppingMinigame(treeKey, stage) {
+        isChoppingMode = true;
+        choppingTreeKey = treeKey;
+        chopStage = stage;
+        chopGauge = 12;
+
+        chopBarFill.style.width = `${chopGauge}%`;
+        choppingSub.textContent = `${Math.floor(chopGauge)}% (Space 연타 · 취소: ESC)`;
+        choppingModal.style.display = "block";
+    }
+
+    function stopChoppingMinigame() {
+        isChoppingMode = false;
+        choppingTreeKey = null;
+        chopGauge = 0;
+        choppingModal.style.display = "none";
+    }
+
+    function hitChopTree() {
+        if (!isChoppingMode || !choppingTreeKey || !players[myId]) return;
+        const me = players[myId];
+
+        // 중간 나무(2)는 타격당 +17%(약 6타), 대형 나무(3)는 타격당 +9.5%(약 10타)
+        const gainPerHit = (chopStage === 2) ? 17 : 9.5;
+        chopGauge = Math.min(100, chopGauge + gainPerHit);
+
+        chopKeyBox.classList.add("hit");
+        setTimeout(() => chopKeyBox.classList.remove("hit"), 90);
+
+        const tree = trees[choppingTreeKey];
+        if (tree) {
+            spawnWoodChipParticles(tree.gx * TILE_SIZE + TILE_SIZE / 2, tree.gy * TILE_SIZE + TILE_SIZE / 2, 6);
+        }
+        playChopHitSound();
+
+        chopBarFill.style.width = `${chopGauge}%`;
+        choppingSub.textContent = `${Math.floor(chopGauge)}% (Space 연타 · 취소: ESC)`;
+
+        if (chopGauge >= 100) {
+            const targetKey = choppingTreeKey;
+            stopChoppingMinigame();
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "chop_tree",
+                    key: targetKey
+                }));
+            }
+        }
+    }
+
     function handleSpaceInteraction() {
         if (!myId || !players[myId] || isWateringMode) return;
+
+        // 이미 벌목 미니게임 중이면 Space를 누를 때마다 도끼질 타격
+        if (isChoppingMode) {
+            hitChopTree();
+            return;
+        }
+
         const me = players[myId];
         const held = getHeldItem();
 
         const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
         const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
         const tileKey = `${gx},${gy}`;
-        const farmTile = farmlands[tileKey];
+        const currentLevel = terrainGrid[gy] ? terrainGrid[gy][gx] : 0;
 
-        if (!farmTile) {
-            spawnNotice(me.x, me.y, "먼저 Shift를 꾹 눌러 밭을 만들어주세요!");
-            playErrorSound();
+        const farmTile = farmlands[tileKey];
+        const treeTile = trees[tileKey];
+
+        // 1) 나무가 있는 타일 위일 때
+        if (treeTile) {
+            if (treeTile.stage >= 2) {
+                // 중간 나무(2) 또는 대형 나무(3) -> 벌목 미니게임 시작
+                startChoppingMinigame(tileKey, treeTile.stage);
+            } else {
+                const chance = treeTile.grow_chance || 50;
+                spawnNotice(me.x, me.y, `아직 어린 묘목입니다! 내일 아침 성장 확률: ${chance}%`, "#a3cb38");
+            }
             return;
         }
 
-        if (farmTile.stage === 4) {
-            // 4단계(빨간 열매 덤불) -> 들고 있는 도구와 무관하게 바로 수확 가능
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: "harvest_berry",
-                    key: tileKey
-                }));
-            }
-        } else if (farmTile.stage === 0) {
-            // 0단계(빈 밭) -> 반드시 인벤토리에서 '씨앗'을 선택해야 심기 가능
-            if (held === "seed" && inventory[1].count > 0) {
-                inventory[1].count -= 1;
-                renderInventoryUI();
-                me.held_item = getHeldItem();
+        // 2) 개간된 밭 타일 위일 때
+        if (farmTile) {
+            if (farmTile.stage === 4) {
                 if (ws && ws.readyState === WebSocket.OPEN) {
                     ws.send(JSON.stringify({
-                        type: "plant_seed",
+                        type: "harvest_berry",
                         key: tileKey
                     }));
                 }
+            } else if (farmTile.stage === 0) {
+                if (held === "seed" && inventory[1].count > 0) {
+                    inventory[1].count -= 1;
+                    renderInventoryUI();
+                    me.held_item = getHeldItem();
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({
+                            type: "plant_seed",
+                            key: tileKey
+                        }));
+                    }
+                } else {
+                    const msg = inventory[1].count <= 0
+                        ? "씨앗이 모두 떨어졌습니다!"
+                        : "인벤토리에서 [2번 씨앗]을 선택하세요!";
+                    spawnNotice(me.x, me.y, msg, "#ffcc99");
+                    playErrorSound();
+                }
+            } else if (1 <= farmTile.stage && farmTile.stage <= 3 && !farmTile.watered) {
+                if (held === "bucket") {
+                    startWateringMinigame(tileKey);
+                } else {
+                    spawnNotice(me.x, me.y, "인벤토리에서 [1번 물양동이]를 선택하세요!", "#74b9ff");
+                    playErrorSound();
+                }
             } else {
-                const msg = inventory[1].count <= 0
-                    ? "씨앗이 모두 떨어졌습니다!"
-                    : "인벤토리에서 [2번 씨앗]을 먼저 선택하세요!";
-                spawnNotice(me.x, me.y, msg, "#ffcc99");
-                playErrorSound();
+                const chance = farmTile.grow_chance || 50;
+                spawnNotice(me.x, me.y, `촉촉한 상태입니다! 내일 아침 성장 확률: ${chance}%`, "#74b9ff");
             }
-        } else if (1 <= farmTile.stage && farmTile.stage <= 3 && !farmTile.watered) {
-            // 1~3단계 미급수 상태 -> 반드시 인벤토리에서 '물양동이'를 선택해야 물주기 가능
-            if (held === "bucket") {
-                startWateringMinigame(tileKey);
-            } else {
-                spawnNotice(me.x, me.y, "인벤토리에서 [1번 물양동이]를 먼저 선택하세요!", "#74b9ff");
-                playErrorSound();
-            }
-        } else {
-            const chance = farmTile.grow_chance || 50;
-            spawnNotice(me.x, me.y, `촉촉한 상태입니다! 내일 아침 성장 확률: ${chance}%`, "#74b9ff");
+            return;
         }
+
+        // 3) 밭도 없고 나무도 없는 맨땅일 때 -> 묘목을 들고 평지(level 0)에 있으면 나무 심기
+        if (held === "sapling") {
+            if (currentLevel === 0) {
+                if (inventory[2].count > 0) {
+                    inventory[2].count -= 1;
+                    renderInventoryUI();
+                    me.held_item = getHeldItem();
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({
+                            type: "plant_tree",
+                            gx: gx,
+                            gy: gy
+                        }));
+                    }
+                }
+            } else {
+                spawnNotice(me.x, me.y, "나무 묘목은 일반 평지에만 심을 수 있습니다!");
+                playErrorSound();
+            }
+            return;
+        }
+
+        // 그 외 맨땅 안내
+        spawnNotice(me.x, me.y, "Shift 꾹: 밭 개간 / [3번 묘목] 선택 후 Space: 나무 심기", "#dfe6e9");
     }
 
     window.addEventListener("keydown", (e) => {
@@ -1364,8 +1634,7 @@
             return;
         }
 
-        // 숫자키 1~5번으로 인벤토리 슬롯 선택 (물주기 중이 아닐 때)
-        if (!isWateringMode && loginOverlay.style.display === "none") {
+        if (!isWateringMode && !isChoppingMode && loginOverlay.style.display === "none") {
             if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code)) {
                 const idx = parseInt(e.code.replace("Digit", ""), 10) - 1;
                 selectInventorySlot(idx);
@@ -1373,8 +1642,9 @@
             }
         }
 
-        if (isWateringMode && e.code === "Escape") {
-            stopWateringMinigame();
+        if (e.code === "Escape") {
+            if (isWateringMode) stopWateringMinigame();
+            if (isChoppingMode) stopChoppingMinigame();
             return;
         }
 
@@ -1397,7 +1667,8 @@
         for (const k in keys) keys[k] = false;
     });
 
-    const STAGE_NAMES = ["빈 밭", "씨앗", "새싹", "작은 덤불", "빨간 열매 덤불"];
+    const CROP_STAGE_NAMES = ["빈 밭", "씨앗", "새싹", "작은 덤불", "빨간 열매 덤불"];
+    const TREE_STAGE_NAMES = ["", "나무 묘목", "중간 나무", "대형 나무"];
 
     let lastSent = 0;
     function update(dt) {
@@ -1415,9 +1686,18 @@
         const terrainInfo = TERRAIN_TYPES[currentLevel];
         const tileKey = `${gx},${gy}`;
 
+        // 좌측 상단 현재 발밑 상태 표시
         const farm = farmlands[tileKey];
-        if (farm) {
-            const stName = STAGE_NAMES[farm.stage] || "밭";
+        const tree = trees[tileKey];
+        if (tree) {
+            const tName = TREE_STAGE_NAMES[tree.stage] || "나무";
+            if (tree.stage < 3) {
+                terrainBadge.textContent = `${tName} (성장확률 ${tree.grow_chance || 50}%)`;
+            } else {
+                terrainBadge.textContent = `${tName} (벌목 시 원목 5개)`;
+            }
+        } else if (farm) {
+            const stName = CROP_STAGE_NAMES[farm.stage] || "밭";
             if (farm.stage >= 1 && farm.stage <= 3) {
                 const waterLabel = farm.watered ? "물줌" : "목마름";
                 terrainBadge.textContent = `${stName} (${waterLabel} · 성장확률 ${farm.grow_chance || 50}%)`;
@@ -1434,11 +1714,7 @@
         let dy = 0;
         let isMoving = false;
 
-        // ------------------------------------------
-        // 훨씬 쉬워진 물주기 미니게임 (단일 키 약 2.1초 홀드)
-        // ------------------------------------------
         if (isWateringMode) {
-            // 3.5초마다 키 변경 (보통 키가 바뀌기 전에 완료됨)
             if (now - lastKeyChangeTime >= 3500) {
                 targetLetter = pickRandomLetter(targetLetter);
                 targetKeyBox.textContent = targetLetter;
@@ -1450,7 +1726,6 @@
 
             if (isHoldingTarget) {
                 targetKeyBox.classList.add("holding");
-                // 초당 42%씩 빠르게 충전 -> 약 2.0초면 100% 완료!
                 waterGauge = Math.min(100, waterGauge + 42.0 * dt);
 
                 if (now - lastWaterEffect > 180) {
@@ -1460,7 +1735,6 @@
                 }
             } else {
                 targetKeyBox.classList.remove("holding");
-                // 떼고 있을 때 천천히 감소 (초당 10%)
                 waterGauge = Math.max(0, waterGauge - 10.0 * dt);
             }
 
@@ -1477,6 +1751,15 @@
                     }));
                 }
             }
+        } else if (isChoppingMode) {
+            // 벌목 중일 때 게이지가 서서히 감소 (연타 유도)
+            chopGauge = Math.max(0, chopGauge - 8.0 * dt);
+            chopBarFill.style.width = `${chopGauge}%`;
+            choppingSub.textContent = `${Math.floor(chopGauge)}% (Space 연타 · 취소: ESC)`;
+
+            if (!trees[choppingTreeKey]) {
+                stopChoppingMinigame();
+            }
         } else {
             const shiftPressed = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
 
@@ -1488,10 +1771,10 @@
                         playErrorSound();
                         lastWarnTime = now;
                     }
-                } else if (farmlands[tileKey]) {
+                } else if (farmlands[tileKey] || trees[tileKey]) {
                     digProgress = 0;
                     if (now - lastWarnTime > 1200) {
-                        spawnNotice(me.x, me.y, "이미 밭으로 개간된 곳입니다!", "#ffeaa7");
+                        spawnNotice(me.x, me.y, "이미 밭이나 나무가 있는 곳입니다!", "#ffeaa7");
                         lastWarnTime = now;
                     }
                 } else {
@@ -1539,17 +1822,20 @@
 
         me.digging = isDigging;
         me.watering = isWateringMode;
+        me.chopping = isChoppingMode;
 
         camera.x = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, me.x - canvas.width / 2));
         camera.y = Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, me.y - canvas.height / 2));
 
-        if ((isMoving || isDigging || isWateringMode ||
-             me.moving !== isMoving || me.lastDigging !== isDigging || me.lastWatering !== isWateringMode ||
+        if ((isMoving || isDigging || isWateringMode || isChoppingMode ||
+             me.moving !== isMoving || me.lastDigging !== isDigging ||
+             me.lastWatering !== isWateringMode || me.lastChopping !== isChoppingMode ||
              me.lastBoosted !== isBoosted || me.lastHeldItem !== me.held_item) &&
             now - lastSent > 33) {
             me.moving = isMoving;
             me.lastDigging = isDigging;
             me.lastWatering = isWateringMode;
+            me.lastChopping = isChoppingMode;
             me.lastBoosted = isBoosted;
             me.lastHeldItem = me.held_item;
             if (ws && ws.readyState === WebSocket.OPEN) {
@@ -1561,6 +1847,7 @@
                     moving: me.moving,
                     digging: me.digging,
                     watering: me.watering,
+                    chopping: me.chopping,
                     boosted: me.boosted,
                     held_item: me.held_item
                 }));
@@ -1570,7 +1857,7 @@
     }
 
     // ==========================================
-    // 8. 지형, 밭, 작물, 슬라임(몸속 아이템 흡수 포함) 렌더링
+    // 8. 지형, 밭, 작물, 나무(묘목/중간/대형), 플레이어 렌더링
     // ==========================================
     function drawCropStage(centerX, centerY, stage) {
         if (stage === 1) {
@@ -1622,6 +1909,97 @@
                     ctx.fillRect(centerX + b.dx - 1, centerY + b.dy - 1, 1.2, 1.2);
                 }
             }
+        }
+    }
+
+    // 나무 3단계 그리기 (1: 묘목, 2: 중간 나무, 3: 대형 나무)
+    function drawTreeEntity(tree, now) {
+        const cx = tree.gx * TILE_SIZE + TILE_SIZE / 2;
+        const baseY = tree.gy * TILE_SIZE + TILE_SIZE * 0.72;
+        // 벌목 중일 때 나무가 흔들리는 연출
+        let shakeX = 0;
+        if (isChoppingMode && choppingTreeKey === `${tree.gx},${tree.gy}`) {
+            shakeX = Math.sin(now / 25) * 3;
+        }
+
+        if (tree.stage === 1) {
+            // 1단계: 묘목 (작은 나무 줄기 + 귀여운 잎사귀)
+            ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY + 2, 7, 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 줄기
+            ctx.fillStyle = "#795548";
+            ctx.fillRect(cx - 2, baseY - 10, 4, 11);
+
+            // 잎사귀 뭉치
+            ctx.fillStyle = "#2ecc71";
+            ctx.beginPath();
+            ctx.arc(cx, baseY - 13, 7, 0, Math.PI * 2);
+            ctx.arc(cx - 5, baseY - 10, 4.5, 0, Math.PI * 2);
+            ctx.arc(cx + 5, baseY - 10, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (tree.stage === 2) {
+            // 2단계: 중간 나무 (벌목 시 원목 2개)
+            ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY + 3, 15, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 기둥
+            ctx.fillStyle = "#6d4c41";
+            ctx.fillRect(cx - 4 + shakeX, baseY - 22, 8, 24);
+            ctx.fillStyle = "#4e342e";
+            ctx.fillRect(cx + 1 + shakeX, baseY - 22, 3, 24);
+
+            // 풍성한 나뭇잎 (2중 레이어)
+            ctx.fillStyle = "#1e8449";
+            ctx.beginPath();
+            ctx.arc(cx + shakeX, baseY - 28, 16, 0, Math.PI * 2);
+            ctx.arc(cx - 10 + shakeX, baseY - 22, 11, 0, Math.PI * 2);
+            ctx.arc(cx + 10 + shakeX, baseY - 22, 11, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#2ecc71";
+            ctx.beginPath();
+            ctx.arc(cx - 2 + shakeX, baseY - 31, 13, 0, Math.PI * 2);
+            ctx.arc(cx - 8 + shakeX, baseY - 24, 9, 0, Math.PI * 2);
+            ctx.arc(cx + 7 + shakeX, baseY - 25, 9, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (tree.stage === 3) {
+            // 3단계: 대형 나무 (벌목 시 원목 5개)
+            ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY + 4, 22, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 굵은 기둥 & 뿌리
+            ctx.fillStyle = "#5d4037";
+            ctx.fillRect(cx - 6 + shakeX, baseY - 32, 12, 35);
+            ctx.fillRect(cx - 9 + shakeX, baseY - 3, 18, 5);
+            ctx.fillStyle = "#3e2723";
+            ctx.fillRect(cx + 2 + shakeX, baseY - 32, 4, 35);
+
+            // 거대한 3단 수관
+            ctx.fillStyle = "#145a32";
+            ctx.beginPath();
+            ctx.arc(cx + shakeX, baseY - 38, 22, 0, Math.PI * 2);
+            ctx.arc(cx - 14 + shakeX, baseY - 30, 15, 0, Math.PI * 2);
+            ctx.arc(cx + 14 + shakeX, baseY - 30, 15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#27ae60";
+            ctx.beginPath();
+            ctx.arc(cx + shakeX, baseY - 43, 19, 0, Math.PI * 2);
+            ctx.arc(cx - 12 + shakeX, baseY - 33, 13, 0, Math.PI * 2);
+            ctx.arc(cx + 12 + shakeX, baseY - 33, 13, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#58d68d";
+            ctx.beginPath();
+            ctx.arc(cx - 3 + shakeX, baseY - 47, 12, 0, Math.PI * 2);
+            ctx.fill();
         }
     }
 
@@ -1681,12 +2059,14 @@
             }
         }
 
+        // 풀잎/꽃 장식
         for (const item of mapDetails) {
             if (item.x < camera.x - 20 || item.x > camera.x + canvas.width + 20 ||
                 item.y < camera.y - 20 || item.y > camera.y + canvas.height + 20) {
                 continue;
             }
-            if (farmlands[`${item.gx},${item.gy}`]) continue;
+            const k = `${item.gx},${item.gy}`;
+            if (farmlands[k] || trees[k]) continue;
 
             if (item.kind === "grass") {
                 ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
@@ -1701,18 +2081,29 @@
             }
         }
 
-        // 내 슬라임 발밑 밭 상호작용 힌트 (선택된 도구에 따라 안내 변경)
-        if (myId && players[myId] && !isWateringMode) {
+        // 내 슬라임 발밑 상호작용 힌트 표시
+        if (myId && players[myId] && !isWateringMode && !isChoppingMode) {
             const me = players[myId];
             const held = getHeldItem();
             const gx = Math.floor(me.x / TILE_SIZE);
             const gy = Math.floor((me.y + 10) / TILE_SIZE);
-            const farm = farmlands[`${gx},${gy}`];
+            const key = `${gx},${gy}`;
+            const farm = farmlands[key];
+            const tree = trees[key];
+            const level = terrainGrid[gy] ? terrainGrid[gy][gx] : 0;
 
-            if (farm) {
-                let hintText = null;
-                let hintColor = "#ffffff";
+            let hintText = null;
+            let hintColor = "#ffffff";
 
+            if (tree) {
+                if (tree.stage === 2) {
+                    hintText = "[Space] 벌목하기 (원목 2개)";
+                    hintColor = "#fab1a0";
+                } else if (tree.stage === 3) {
+                    hintText = "[Space] 벌목하기 (원목 5개)";
+                    hintColor = "#ffeaa7";
+                }
+            } else if (farm) {
                 if (farm.stage === 4) {
                     hintText = "[Space] 빨간 열매 수확 (신속)";
                     hintColor = "#ff6b81";
@@ -1733,28 +2124,29 @@
                         hintColor = "#dcdde1";
                     }
                 }
+            } else if (held === "sapling" && level === 0) {
+                hintText = "[Space] 나무 묘목 심기";
+                hintColor = "#55efc4";
+            }
 
-                if (hintText) {
-                    const hx = gx * TILE_SIZE + TILE_SIZE / 2;
-                    const hy = gy * TILE_SIZE - 6;
+            if (hintText) {
+                const hx = gx * TILE_SIZE + TILE_SIZE / 2;
+                const hy = gy * TILE_SIZE - 8;
 
-                    ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
-                    ctx.textAlign = "center";
-                    const w = ctx.measureText(hintText).width + 10;
-                    ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
-                    ctx.fillRect(hx - w / 2, hy - 12, w, 16);
-                    ctx.fillStyle = hintColor;
-                    ctx.fillText(hintText, hx, hy);
-                }
+                ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
+                ctx.textAlign = "center";
+                const w = ctx.measureText(hintText).width + 10;
+                ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+                ctx.fillRect(hx - w / 2, hy - 12, w, 16);
+                ctx.fillStyle = hintColor;
+                ctx.fillText(hintText, hx, hy);
             }
         }
     }
 
-    // 슬라임 몸통 중앙에 선택된 아이템을 슬라임 색감으로 흡수시켜 그리는 헬퍼 함수
     function drawItemInsideSlime(itemId, centerX, centerY, now, isSquashed) {
         if (!itemId) return;
         ctx.save();
-        // 슬라임 젤리 체액 속에 잠겨 살짝 반투명하고 연두빛이 도는 상태 표현
         ctx.globalAlpha = 0.68;
         const bobY = Math.sin(now / 180) * 1.5;
         const scale = isSquashed ? 0.88 : 0.95;
@@ -1762,20 +2154,40 @@
         ctx.restore();
     }
 
-    function drawPlayers() {
-        if (!slimeImg.complete || slimeImg.naturalWidth === 0) return;
+    // 나무와 플레이어를 Y좌표 기준으로 함께 정렬하여 앞뒤 원근감 자연스럽게 렌더링
+    function drawTreesAndPlayers() {
+        const now = Date.now();
+        const renderQueue = [];
+
+        for (const key in trees) {
+            const t = trees[key];
+            const ty = t.gy * TILE_SIZE + TILE_SIZE * 0.72;
+            renderQueue.push({ type: "tree", y: ty, data: t });
+        }
+
+        for (const id in players) {
+            const p = players[id];
+            renderQueue.push({ type: "player", y: p.y + 12, data: p });
+        }
+
+        renderQueue.sort((a, b) => a.y - b.y);
 
         const frameCount = 5;
-        const frameW = slimeImg.naturalWidth / frameCount;
-        const frameH = slimeImg.naturalHeight;
+        const frameW = slimeImg.complete && slimeImg.naturalWidth > 0 ? slimeImg.naturalWidth / frameCount : 16;
+        const frameH = slimeImg.complete && slimeImg.naturalHeight > 0 ? slimeImg.naturalHeight : 16;
         const drawScale = 2.2;
         const baseW = frameW * drawScale;
         const baseH = frameH * drawScale;
 
-        const sortedPlayers = Object.values(players).sort((a, b) => a.y - b.y);
-        const now = Date.now();
+        for (const item of renderQueue) {
+            if (item.type === "tree") {
+                drawTreeEntity(item.data, now);
+                continue;
+            }
 
-        for (const p of sortedPlayers) {
+            const p = item.data;
+            if (!slimeImg.complete || slimeImg.naturalWidth === 0) continue;
+
             // 1. 그림자
             ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
             ctx.beginPath();
@@ -1810,7 +2222,6 @@
                     p.x - drawW / 2 + shakeX, p.y - drawH / 2 + 4, drawW, drawH
                 );
 
-                // 땅 파는 중에도 슬라임 몸속에 아이템이 보임
                 drawItemInsideSlime(p.held_item, p.x + shakeX, p.y + 5, now, true);
 
                 if (p.id === myId) {
@@ -1831,10 +2242,10 @@
                 }
             } else {
                 let isSquashed = false;
-                if (p.watering) {
-                    drawW = baseW * (1 + Math.sin(now / 100) * 0.06);
-                    drawH = baseH * (1 - Math.sin(now / 100) * 0.06);
-                    if (p.id !== myId && Math.random() < 0.15) {
+                if (p.watering || p.chopping) {
+                    drawW = baseW * (1 + Math.sin(now / 90) * 0.08);
+                    drawH = baseH * (1 - Math.sin(now / 90) * 0.08);
+                    if (p.id !== myId && p.watering && Math.random() < 0.15) {
                         spawnWaterParticles(p.x, p.y + 8, 2);
                     }
                 } else if (p.moving) {
@@ -1860,14 +2271,12 @@
                     p.lastAnimStep = -1;
                 }
 
-                // 슬라임 외형 그리기
                 ctx.drawImage(
                     slimeImg,
                     frameIndex * frameW, 0, frameW, frameH,
                     p.x - drawW / 2, p.y - drawH / 2 + offsetY, drawW, drawH
                 );
 
-                // 슬라임 몸통 중앙에 선택된 아이템 렌더링 (연두빛 색감으로 반투명하게 합성)
                 drawItemInsideSlime(p.held_item, p.x, p.y + offsetY, now, isSquashed);
             }
 
@@ -1986,8 +2395,12 @@
         const cellH = mapH / ROWS;
         for (let gy = 0; gy < ROWS; gy++) {
             for (let gx = 0; gx < COLS; gx++) {
-                const farm = farmlands[`${gx},${gy}`];
-                if (farm) {
+                const key = `${gx},${gy}`;
+                const farm = farmlands[key];
+                const tree = trees[key];
+                if (tree) {
+                    ctx.fillStyle = tree.stage === 3 ? "#145a32" : "#27ae60";
+                } else if (farm) {
                     if (farm.stage === 4) ctx.fillStyle = "#ff3f34";
                     else ctx.fillStyle = farm.watered ? "#5c3811" : "#8a5a24";
                 } else {
@@ -2023,7 +2436,7 @@
         ctx.translate(-camera.x, -camera.y);
         drawWorldAndFarmlands();
         updateAndDrawEffects();
-        drawPlayers();
+        drawTreesAndPlayers();
         ctx.restore();
 
         drawSunlightLighting();
