@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 import random
@@ -23,9 +24,14 @@ blueprints = {}
 current_youtube_id = None
 map_seed = random.randint(1, 999999)
 
-@@ -21,6 +27,15 @@
-"hour": 8.0
+# 게임 시간 (day: 일차, hour: 0~24)
+game_time = {
+    "day": 1,
+    "hour": 8.0
 }
+TICK_SECONDS = 0.25       # 월드 루프 주기(초)
+HOURS_PER_TICK = 0.25     # 한 틱마다 흐르는 게임 시간(시)
+TIME_SYNC_EVERY = 8       # 몇 틱마다 시간 동기화를 보낼지
 
 # 상점 설계도 요구 조건 (설계도 기준 상대 좌표 dx, dy)
 SHOP_REQUIREMENTS = [
@@ -36,31 +42,47 @@ SHOP_REQUIREMENTS = [
     {"dx": 1, "dy": 1, "item": "berry", "count": 4},
 ]
 
+
 async def broadcast(message: dict):
-data = json.dumps(message)
-for connection in list(connections.values()):
-@@ -30,10 +45,7 @@ async def broadcast(message: dict):
-pass
+    """접속한 모든 클라이언트에게 메시지 전송"""
+    data = json.dumps(message)
+    for connection in list(connections.values()):
+        try:
+            await connection.send_text(data)
+        except Exception:
+            pass
+
 
 def process_daily_growth():
     """매일 아침 06:00에 밭 작물과 나무 성장 판정"""
-grew_any = False
+    grew_any = False
 
     # 1. 밭 작물 성장 판정 (물이 주어져 있어야 성장)
-for key, tile in farmlands.items():
-if 1 <= tile["stage"] <= 3 and tile["watered"]:
-chance = tile.get("grow_chance", 50)
-@@ -45,7 +57,6 @@ def process_daily_growth():
-else:
-tile["grow_chance"] = min(100, chance + 10)
+    for key, tile in farmlands.items():
+        if 1 <= tile["stage"] <= 3 and tile["watered"]:
+            chance = tile.get("grow_chance", 50)
+            if random.randint(1, 100) <= chance:
+                tile["stage"] += 1
+                tile["grow_chance"] = 50
+                grew_any = True
+            else:
+                tile["grow_chance"] = min(100, chance + 10)
+        # 하루가 지나면 물은 마름
+        tile["watered"] = False
 
     # 2. 나무 성장 판정 (묘목 1 -> 중간 2 -> 대형 3)
-for key, tree in trees.items():
-if 1 <= tree["stage"] <= 2:
-chance = tree.get("grow_chance", 50)
-@@ -58,9 +69,83 @@ def process_daily_growth():
+    for key, tree in trees.items():
+        if 1 <= tree["stage"] <= 2:
+            chance = tree.get("grow_chance", 50)
+            if random.randint(1, 100) <= chance:
+                tree["stage"] += 1
+                tree["grow_chance"] = 50
+                grew_any = True
+            else:
+                tree["grow_chance"] = min(100, chance + 10)
 
-return grew_any
+    return grew_any
+
 
 def is_tile_occupied(gx: int, gy: int) -> bool:
     key = f"{gx},{gy}"
@@ -73,6 +95,7 @@ def is_tile_occupied(gx: int, gy: int) -> bool:
         if bp["gx"] <= gx < bp["gx"] + bp["w"] and bp["gy"] <= gy < bp["gy"] + bp["h"]:
             return True
     return False
+
 
 async def check_blueprint_completion(bp_id: str):
     """설계도 범위 내 아이템이 모두 충족되면 아이템을 소모하고 제작 타이머 시작"""
@@ -110,95 +133,244 @@ async def check_blueprint_completion(bp_id: str):
             "dropped_items": dropped_items
         })
 
+
 async def world_time_loop():
-while True:
-await asyncio.sleep(0.25)
-        now = time.time()
+    tick = 0
+    while True:
+        await asyncio.sleep(TICK_SECONDS)
+        try:
+            now = time.time()
 
-        # 1. 제작 중인 설계도 게이지 완료 체크
-        completed_bps = []
-        for bp_id, bp in list(blueprints.items()):
-            if bp["crafting"] and (now - bp["craft_start"] >= bp["craft_duration"]):
-                completed_bps.append(bp_id)
+            # 1. 제작 중인 설계도 게이지 완료 체크
+            completed_bps = []
+            for bp_id, bp in list(blueprints.items()):
+                if bp["crafting"] and (now - bp["craft_start"] >= bp["craft_duration"]):
+                    completed_bps.append(bp_id)
 
-        for bp_id in completed_bps:
-            bp = blueprints.pop(bp_id)
-            s_key = f"{bp['gx']},{bp['gy']}"
-            structures[s_key] = {
-                "gx": bp["gx"],
-                "gy": bp["gy"],
-                "type": bp["type"],
-                "w": bp["w"],
-                "h": bp["h"]
-            }
-            await broadcast({
-                "type": "structure_built",
-                "bp_id": bp_id,
-                "key": s_key,
-                "structure": structures[s_key]
-            })
+            for bp_id in completed_bps:
+                bp = blueprints.pop(bp_id)
+                s_key = f"{bp['gx']},{bp['gy']}"
+                structures[s_key] = {
+                    "gx": bp["gx"],
+                    "gy": bp["gy"],
+                    "type": bp["type"],
+                    "w": bp["w"],
+                    "h": bp["h"]
+                }
+                await broadcast({
+                    "type": "structure_built",
+                    "bp_id": bp_id,
+                    "key": s_key,
+                    "structure": structures[s_key]
+                })
 
-        # 2. 게임 시간 경과
-prev_hour = game_time["hour"]
-game_time["hour"] += 0.25
+            # 2. 게임 시간 경과
+            prev_hour = game_time["hour"]
+            game_time["hour"] += HOURS_PER_TICK
+            if game_time["hour"] >= 24.0:
+                game_time["hour"] -= 24.0
+                game_time["day"] += 1
 
-@@ -133,6 +218,9 @@ async def websocket_endpoint(websocket: WebSocket):
-"players": players,
-"farmlands": farmlands,
-"trees": trees,
+            # 3. 아침 06:00 통과 시 성장 판정, 아니면 주기적 시간 동기화
+            if prev_hour < 6.0 <= game_time["hour"]:
+                process_daily_growth()
+                await broadcast({
+                    "type": "new_day_growth",
+                    "day": game_time["day"],
+                    "hour": game_time["hour"],
+                    "farmlands": farmlands,
+                    "trees": trees
+                })
+            else:
+                tick += 1
+                if tick % TIME_SYNC_EVERY == 0:
+                    await broadcast({
+                        "type": "time_sync",
+                        "day": game_time["day"],
+                        "hour": game_time["hour"]
+                    })
+        except Exception as e:  # 루프가 죽지 않도록 보호
+            print("world_time_loop error:", repr(e))
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(world_time_loop())
+    yield
+    task.cancel()
+
+
+app = FastAPI(lifespan=lifespan)
+
+# static 폴더의 정적 파일(HTML, CSS, JS 모듈, 이미지) 제공
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+async def get_index():
+    return FileResponse("static/index.html")
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    global current_youtube_id
+    await websocket.accept()
+    player_id = str(uuid.uuid4())
+    connections[player_id] = websocket
+
+    try:
+        while True:
+            raw_data = await websocket.receive_text()
+            try:
+                data = json.loads(raw_data)
+            except json.JSONDecodeError:
+                continue
+            msg_type = data.get("type")
+
+            if msg_type == "join":
+                # 플레이어 입장 처리
+                players[player_id] = {
+                    "id": player_id,
+                    "name": str(data.get("name", "익명 슬라임"))[:12],
+                    "x": 400,
+                    "y": 300,
+                    "dir": 0,       # 0: 아래, 1: 위, 2: 왼쪽, 3: 오른쪽
+                    "moving": False,
+                    "chat": "",
+                    "chat_time": 0
+                }
+                # 본인에게 ID와 현재 월드 상태 전송
+                await websocket.send_text(json.dumps({
+                    "type": "init",
+                    "id": player_id,
+                    "players": players,
+                    "farmlands": farmlands,
+                    "trees": trees,
                     "dropped_items": dropped_items,
                     "structures": structures,
                     "blueprints": blueprints,
-"map_seed": map_seed,
-"game_time": game_time,
-"youtube_id": current_youtube_id
-@@ -171,8 +259,7 @@ async def websocket_endpoint(websocket: WebSocket):
-gx = int(data["gx"])
-gy = int(data["gy"])
-key = f"{gx},{gy}"
-                # 밭도 없고 나무도 없는 곳만 개간 가능
-                if key not in farmlands and key not in trees:
-                if not is_tile_occupied(gx, gy):
-farmlands[key] = {
-"gx": gx,
-"gy": gy,
-@@ -216,26 +303,27 @@ async def websocket_endpoint(websocket: WebSocket):
-farmlands[key]["stage"] = 3
-farmlands[key]["watered"] = False
-farmlands[key]["grow_chance"] = 50
-                    berries_gained = random.randint(2, 3)
-bonus_seeds = random.randint(1, 2)
-await broadcast({
-"type": "soil_updated",
-"key": key,
-"tile": farmlands[key],
-"action": "harvest",
-"harvester_id": player_id,
-                        "berries_gained": berries_gained,
-"bonus_seeds": bonus_seeds
-})
+                    "map_seed": map_seed,
+                    "game_time": game_time,
+                    "youtube_id": current_youtube_id
+                }))
+                # 다른 플레이어들에게 신규 입장 알림
+                await broadcast({
+                    "type": "player_joined",
+                    "player": players[player_id]
+                })
 
-elif msg_type == "plant_tree":
-gx = int(data["gx"])
-gy = int(data["gy"])
-key = f"{gx},{gy}"
-                # 밭이 아니고 나무가 없는 곳에만 묘목 식재
-                if key not in farmlands and key not in trees:
+            elif msg_type == "move":
+                # 플레이어 위치 및 상태 업데이트
+                if player_id in players:
+                    p = players[player_id]
+                    p["x"] = data["x"]
+                    p["y"] = data["y"]
+                    p["dir"] = data["dir"]
+                    p["moving"] = data["moving"]
+                    await broadcast({
+                        "type": "player_moved",
+                        "id": player_id,
+                        "x": data["x"],
+                        "y": data["y"],
+                        "dir": data["dir"],
+                        "moving": data["moving"],
+                        "digging": data.get("digging", False),
+                        "watering": data.get("watering", False),
+                        "chopping": data.get("chopping", False),
+                        "boosted": data.get("boosted", False),
+                        "held_item": data.get("held_item")
+                    })
+
+            elif msg_type == "till_soil":
+                # 밭 개간
+                gx = int(data["gx"])
+                gy = int(data["gy"])
+                key = f"{gx},{gy}"
                 if not is_tile_occupied(gx, gy):
-trees[key] = {
-"gx": gx,
-"gy": gy,
+                    farmlands[key] = {
+                        "gx": gx,
+                        "gy": gy,
+                        "stage": 0,
+                        "watered": False,
+                        "grow_chance": 50
+                    }
+                    await broadcast({
+                        "type": "soil_updated",
+                        "key": key,
+                        "tile": farmlands[key],
+                        "action": "till"
+                    })
+
+            elif msg_type == "plant_seed":
+                # 씨앗 심기 (빈 밭 stage 0 -> 1)
+                key = data.get("key")
+                if key in farmlands and farmlands[key]["stage"] == 0:
+                    farmlands[key]["stage"] = 1
+                    farmlands[key]["watered"] = False
+                    farmlands[key]["grow_chance"] = 50
+                    await broadcast({
+                        "type": "soil_updated",
+                        "key": key,
+                        "tile": farmlands[key],
+                        "action": "plant"
+                    })
+
+            elif msg_type == "water_soil":
+                # 물주기 (성장 중인 작물 stage 1~3)
+                key = data.get("key")
+                if key in farmlands:
+                    tile = farmlands[key]
+                    if 1 <= tile["stage"] <= 3 and not tile["watered"]:
+                        tile["watered"] = True
+                        await broadcast({
+                            "type": "soil_updated",
+                            "key": key,
+                            "tile": tile,
+                            "action": "water"
+                        })
+
+            elif msg_type == "harvest_berry":
+                # 열매 수확 (stage 4 -> 3 으로 되돌아가 다시 자람)
+                key = data.get("key")
+                if key in farmlands and farmlands[key]["stage"] == 4:
+                    farmlands[key]["stage"] = 3
+                    farmlands[key]["watered"] = False
+                    farmlands[key]["grow_chance"] = 50
+                    berries_gained = random.randint(2, 3)
+                    bonus_seeds = random.randint(1, 2)
+                    await broadcast({
+                        "type": "soil_updated",
+                        "key": key,
+                        "tile": farmlands[key],
+                        "action": "harvest",
+                        "harvester_id": player_id,
+                        "berries_gained": berries_gained,
+                        "bonus_seeds": bonus_seeds
+                    })
+
+            elif msg_type == "plant_tree":
+                gx = int(data["gx"])
+                gy = int(data["gy"])
+                key = f"{gx},{gy}"
+                # 밭/나무/건축물/설계도가 없는 곳에만 묘목 식재
+                if not is_tile_occupied(gx, gy):
+                    trees[key] = {
+                        "gx": gx,
+                        "gy": gy,
                         "stage": 1,  # 1: 묘목, 2: 중간 나무, 3: 대형 나무
-                        "stage": 1,
-"grow_chance": 50
-}
-await broadcast({
-@@ -249,16 +337,123 @@ async def websocket_endpoint(websocket: WebSocket):
-key = data.get("key")
-if key in trees and trees[key]["stage"] >= 2:
-chopped_tree = trees.pop(key)
-                    # 중간 나무(stage 2) -> 원목 2개, 대형 나무(stage 3) -> 원목 5개
-                    logs_gained = 2 if chopped_tree["stage"] == 2 else 5
+                        "grow_chance": 50
+                    }
+                    await broadcast({
+                        "type": "tree_updated",
+                        "key": key,
+                        "tree": trees[key],
+                        "action": "plant"
+                    })
+
+            elif msg_type == "chop_tree":
+                key = data.get("key")
+                if key in trees and trees[key]["stage"] >= 2:
+                    chopped_tree = trees.pop(key)
                     if chopped_tree["stage"] == 2:
                         # 중간 나무: 원목 2개, 50% 확률로 묘목 1개
                         logs_gained = 2
@@ -208,13 +380,12 @@ chopped_tree = trees.pop(key)
                         logs_gained = 5
                         saplings_gained = 1 + (1 if random.random() < 0.5 else 0)
 
-await broadcast({
-"type": "tree_updated",
-"key": key,
-"tree": chopped_tree,
-"action": "chop",
-"chopper_id": player_id,
-                        "logs_gained": logs_gained
+                    await broadcast({
+                        "type": "tree_updated",
+                        "key": key,
+                        "tree": chopped_tree,
+                        "action": "chop",
+                        "chopper_id": player_id,
                         "logs_gained": logs_gained,
                         "saplings_gained": saplings_gained
                     })
@@ -314,9 +485,40 @@ await broadcast({
                     await broadcast({
                         "type": "blueprint_placed",
                         "blueprint": blueprints[bp_id]
-})
+                    })
                     # 이미 바닥에 아이템이 놓여있던 경우 즉시 체크
                     await check_blueprint_completion(bp_id)
 
-elif msg_type == "chat":
-if player_id in players:
+            elif msg_type == "chat":
+                # 채팅 메시지 처리
+                if player_id in players:
+                    chat_text = str(data.get("text", "")).strip()[:40]
+                    if chat_text:
+                        players[player_id]["chat"] = chat_text
+                        await broadcast({
+                            "type": "player_chat",
+                            "id": player_id,
+                            "text": chat_text
+                        })
+
+            elif msg_type == "youtube":
+                # 유튜브 주크박스: 모두에게 같은 영상 재생/정지
+                video_id = data.get("video_id")
+                current_youtube_id = video_id if video_id else None
+                sender = players.get(player_id, {}).get("name", "익명")
+                await broadcast({
+                    "type": "play_youtube",
+                    "video_id": current_youtube_id,
+                    "sender": sender
+                })
+
+    except WebSocketDisconnect:
+        pass
+    finally:
+        # 연결 종료 시 플레이어 제거
+        connections.pop(player_id, None)
+        if players.pop(player_id, None) is not None:
+            await broadcast({
+                "type": "player_left",
+                "id": player_id
+            })
