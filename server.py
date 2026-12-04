@@ -2,6 +2,7 @@ import asyncio
 import json
 import uuid
 import random
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -9,10 +10,15 @@ from fastapi.responses import FileResponse
 
 players = {}
 connections = {}
-# 개간된 밭 타일: {"gx,gy": {"gx": int, "gy": int, "stage": int, "watered": bool, "grow_chance": int}}
 farmlands = {}
-# 심어진 나무 타일: {"gx,gy": {"gx": int, "gy": int, "stage": int (1:묘목, 2:중간, 3:대형), "grow_chance": int}}
 trees = {}
+# 바닥에 버려진 아이템: {"gx,gy": {"log": 4, "berry": 1, ...}}
+dropped_items = {}
+# 완공된 건축물: {"gx,gy": {"gx": int, "gy": int, "type": "workbench" | "shop", "w": int, "h": int}}
+structures = {}
+# 배치된 설계도 & 제작 진행 상태: {"bp_id": {"id": str, "type": "shop", "gx": int, "gy": int, "w": 3, "h": 3, "crafting": bool, "craft_start": float, "craft_duration": float}}
+blueprints = {}
+
 current_youtube_id = None
 map_seed = random.randint(1, 999999)
 
@@ -20,6 +26,15 @@ game_time = {
     "day": 1,
     "hour": 8.0
 }
+
+# 상점 설계도 요구 조건 (설계도 기준 상대 좌표 dx, dy)
+SHOP_REQUIREMENTS = [
+    {"dx": 0, "dy": 0, "item": "log",   "count": 10},
+    {"dx": 2, "dy": 0, "item": "log",   "count": 10},
+    {"dx": 0, "dy": 2, "item": "log",   "count": 10},
+    {"dx": 2, "dy": 2, "item": "log",   "count": 10},
+    {"dx": 1, "dy": 1, "item": "berry", "count": 4},
+]
 
 async def broadcast(message: dict):
     data = json.dumps(message)
@@ -30,10 +45,7 @@ async def broadcast(message: dict):
             pass
 
 def process_daily_growth():
-    """매일 아침 06:00에 밭 작물과 나무 성장 판정"""
     grew_any = False
-
-    # 1. 밭 작물 성장 판정 (물이 주어져 있어야 성장)
     for key, tile in farmlands.items():
         if 1 <= tile["stage"] <= 3 and tile["watered"]:
             chance = tile.get("grow_chance", 50)
@@ -45,7 +57,6 @@ def process_daily_growth():
             else:
                 tile["grow_chance"] = min(100, chance + 10)
 
-    # 2. 나무 성장 판정 (묘목 1 -> 중간 2 -> 대형 3)
     for key, tree in trees.items():
         if 1 <= tree["stage"] <= 2:
             chance = tree.get("grow_chance", 50)
@@ -58,9 +69,83 @@ def process_daily_growth():
 
     return grew_any
 
+def is_tile_occupied(gx: int, gy: int) -> bool:
+    key = f"{gx},{gy}"
+    if key in farmlands or key in trees:
+        return True
+    for s in structures.values():
+        if s["gx"] <= gx < s["gx"] + s["w"] and s["gy"] <= gy < s["gy"] + s["h"]:
+            return True
+    for bp in blueprints.values():
+        if bp["gx"] <= gx < bp["gx"] + bp["w"] and bp["gy"] <= gy < bp["gy"] + bp["h"]:
+            return True
+    return False
+
+async def check_blueprint_completion(bp_id: str):
+    """설계도 범위 내 아이템이 모두 충족되면 아이템을 소모하고 제작 타이머 시작"""
+    bp = blueprints.get(bp_id)
+    if not bp or bp["crafting"]:
+        return
+
+    if bp["type"] == "shop":
+        for req in SHOP_REQUIREMENTS:
+            tx = bp["gx"] + req["dx"]
+            ty = bp["gy"] + req["dy"]
+            tkey = f"{tx},{ty}"
+            tile_drops = dropped_items.get(tkey, {})
+            if tile_drops.get(req["item"], 0) < req["count"]:
+                return  # 아직 조건 미달
+
+        # 모든 재료가 충족됨 -> 해당 위치의 재료 차감
+        for req in SHOP_REQUIREMENTS:
+            tx = bp["gx"] + req["dx"]
+            ty = bp["gy"] + req["dy"]
+            tkey = f"{tx},{ty}"
+            dropped_items[tkey][req["item"]] -= req["count"]
+            if dropped_items[tkey][req["item"]] <= 0:
+                del dropped_items[tkey][req["item"]]
+            if not dropped_items[tkey]:
+                del dropped_items[tkey]
+
+        bp["crafting"] = True
+        bp["craft_start"] = time.time()
+        bp["craft_duration"] = 5.0  # 5초간 제작 게이지 진행
+
+        await broadcast({
+            "type": "blueprint_crafting_started",
+            "blueprint": bp,
+            "dropped_items": dropped_items
+        })
+
 async def world_time_loop():
     while True:
         await asyncio.sleep(0.25)
+        now = time.time()
+
+        # 1. 제작 중인 설계도 게이지 완료 체크
+        completed_bps = []
+        for bp_id, bp in list(blueprints.items()):
+            if bp["crafting"] and (now - bp["craft_start"] >= bp["craft_duration"]):
+                completed_bps.append(bp_id)
+
+        for bp_id in completed_bps:
+            bp = blueprints.pop(bp_id)
+            s_key = f"{bp['gx']},{bp['gy']}"
+            structures[s_key] = {
+                "gx": bp["gx"],
+                "gy": bp["gy"],
+                "type": bp["type"],
+                "w": bp["w"],
+                "h": bp["h"]
+            }
+            await broadcast({
+                "type": "structure_built",
+                "bp_id": bp_id,
+                "key": s_key,
+                "structure": structures[s_key]
+            })
+
+        # 2. 게임 시간 경과
         prev_hour = game_time["hour"]
         game_time["hour"] += 0.25
 
@@ -133,6 +218,9 @@ async def websocket_endpoint(websocket: WebSocket):
                     "players": players,
                     "farmlands": farmlands,
                     "trees": trees,
+                    "dropped_items": dropped_items,
+                    "structures": structures,
+                    "blueprints": blueprints,
                     "map_seed": map_seed,
                     "game_time": game_time,
                     "youtube_id": current_youtube_id
@@ -171,8 +259,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 gx = int(data["gx"])
                 gy = int(data["gy"])
                 key = f"{gx},{gy}"
-                # 밭도 없고 나무도 없는 곳만 개간 가능
-                if key not in farmlands and key not in trees:
+                if not is_tile_occupied(gx, gy):
                     farmlands[key] = {
                         "gx": gx,
                         "gy": gy,
@@ -216,6 +303,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     farmlands[key]["stage"] = 3
                     farmlands[key]["watered"] = False
                     farmlands[key]["grow_chance"] = 50
+                    berries_gained = random.randint(2, 3)
                     bonus_seeds = random.randint(1, 2)
                     await broadcast({
                         "type": "soil_updated",
@@ -223,6 +311,7 @@ async def websocket_endpoint(websocket: WebSocket):
                         "tile": farmlands[key],
                         "action": "harvest",
                         "harvester_id": player_id,
+                        "berries_gained": berries_gained,
                         "bonus_seeds": bonus_seeds
                     })
 
@@ -230,12 +319,11 @@ async def websocket_endpoint(websocket: WebSocket):
                 gx = int(data["gx"])
                 gy = int(data["gy"])
                 key = f"{gx},{gy}"
-                # 밭이 아니고 나무가 없는 곳에만 묘목 식재
-                if key not in farmlands and key not in trees:
+                if not is_tile_occupied(gx, gy):
                     trees[key] = {
                         "gx": gx,
                         "gy": gy,
-                        "stage": 1,  # 1: 묘목, 2: 중간 나무, 3: 대형 나무
+                        "stage": 1,
                         "grow_chance": 50
                     }
                     await broadcast({
@@ -249,16 +337,123 @@ async def websocket_endpoint(websocket: WebSocket):
                 key = data.get("key")
                 if key in trees and trees[key]["stage"] >= 2:
                     chopped_tree = trees.pop(key)
-                    # 중간 나무(stage 2) -> 원목 2개, 대형 나무(stage 3) -> 원목 5개
-                    logs_gained = 2 if chopped_tree["stage"] == 2 else 5
+                    if chopped_tree["stage"] == 2:
+                        # 중간 나무: 원목 2개, 50% 확률로 묘목 1개
+                        logs_gained = 2
+                        saplings_gained = 1 if random.random() < 0.5 else 0
+                    else:
+                        # 대형 나무: 원목 5개, 묘목 1개 확정 + 50% 확률로 1개 추가
+                        logs_gained = 5
+                        saplings_gained = 1 + (1 if random.random() < 0.5 else 0)
+
                     await broadcast({
                         "type": "tree_updated",
                         "key": key,
                         "tree": chopped_tree,
                         "action": "chop",
                         "chopper_id": player_id,
-                        "logs_gained": logs_gained
+                        "logs_gained": logs_gained,
+                        "saplings_gained": saplings_gained
                     })
+
+            # 아이템 바닥에 버리기
+            elif msg_type == "drop_item":
+                gx = int(data["gx"])
+                gy = int(data["gy"])
+                item_id = data.get("item_id")
+                amount = int(data.get("amount", 1))
+                key = f"{gx},{gy}"
+                if item_id and amount > 0:
+                    if key not in dropped_items:
+                        dropped_items[key] = {}
+                    dropped_items[key][item_id] = dropped_items[key].get(item_id, 0) + amount
+                    await broadcast({
+                        "type": "drops_updated",
+                        "key": key,
+                        "drops": dropped_items.get(key, {})
+                    })
+                    # 해당 위치에 설치된 설계도가 있다면 재료 충족 여부 검사
+                    for bp_id, bp in list(blueprints.items()):
+                        if bp["gx"] <= gx < bp["gx"] + bp["w"] and bp["gy"] <= gy < bp["gy"] + bp["h"]:
+                            await check_blueprint_completion(bp_id)
+
+            # 바닥 아이템 줍기
+            elif msg_type == "pickup_items":
+                gx = int(data["gx"])
+                gy = int(data["gy"])
+                key = f"{gx},{gy}"
+                if key in dropped_items and dropped_items[key]:
+                    picked = dropped_items.pop(key)
+                    await broadcast({
+                        "type": "drops_picked",
+                        "key": key,
+                        "picker_id": player_id,
+                        "items": picked
+                    })
+
+            # 제작대 건설 (한 칸에 원목 4개 버린 상태에서 상호작용)
+            elif msg_type == "build_workbench":
+                gx = int(data["gx"])
+                gy = int(data["gy"])
+                key = f"{gx},{gy}"
+                tile_drops = dropped_items.get(key, {})
+                if not is_tile_occupied(gx, gy) and tile_drops.get("log", 0) >= 4:
+                    tile_drops["log"] -= 4
+                    if tile_drops["log"] <= 0:
+                        del tile_drops["log"]
+                    if not tile_drops:
+                        del dropped_items[key]
+
+                    structures[key] = {
+                        "gx": gx,
+                        "gy": gy,
+                        "type": "workbench",
+                        "w": 1,
+                        "h": 1
+                    }
+                    await broadcast({
+                        "type": "workbench_built",
+                        "key": key,
+                        "structure": structures[key],
+                        "drops": dropped_items.get(key, {})
+                    })
+
+            # 설계도 배치
+            elif msg_type == "place_blueprint":
+                bp_type = data.get("bp_type", "shop")
+                gx = int(data["gx"])
+                gy = int(data["gy"])
+                w, h = (3, 3) if bp_type == "shop" else (1, 1)
+
+                # 범위 내 장애물/건축물/밭 중복 확인
+                can_place = True
+                for dy in range(h):
+                    for dx in range(w):
+                        if is_tile_occupied(gx + dx, gy + dy):
+                            can_place = False
+                            break
+                    if not can_place:
+                        break
+
+                if can_place:
+                    bp_id = str(uuid.uuid4())[:8]
+                    blueprints[bp_id] = {
+                        "id": bp_id,
+                        "type": bp_type,
+                        "gx": gx,
+                        "gy": gy,
+                        "w": w,
+                        "h": h,
+                        "crafting": False,
+                        "craft_start": 0.0,
+                        "craft_duration": 5.0
+                    }
+                    await broadcast({
+                        "type": "blueprint_placed",
+                        "blueprint": blueprints[bp_id]
+                    })
+                    # 이미 바닥에 아이템이 놓여있던 경우 즉시 체크
+                    await check_blueprint_completion(bp_id)
 
             elif msg_type == "chat":
                 if player_id in players:
