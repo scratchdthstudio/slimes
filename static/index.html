@@ -37,7 +37,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            z-index: 25;
+            z-index: 30;
             color: white;
         }
         #login-box {
@@ -110,14 +110,8 @@
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
             display: none;
         }
-        #chopping-modal {
-            border-color: #e67e22;
-        }
-        .modal-title {
-            font-size: 13px;
-            font-weight: bold;
-            margin-bottom: 8px;
-        }
+        #chopping-modal { border-color: #e67e22; }
+        .modal-title { font-size: 13px; font-weight: bold; margin-bottom: 8px; }
         #watering-title { color: #74b9ff; }
         #chopping-title { color: #fab1a0; }
 
@@ -144,10 +138,7 @@
             background: #00cec9;
             border-color: #ffeaa7;
         }
-        #chop-key-box {
-            background: #d35400;
-            font-size: 16px;
-        }
+        #chop-key-box { background: #d35400; font-size: 16px; }
         #chop-key-box.hit {
             transform: scale(0.92) translateY(3px);
             background: #e17055;
@@ -174,9 +165,132 @@
             background: linear-gradient(90deg, #e67e22, #f1c40f);
             transition: width 0.06s ease-out;
         }
-        .modal-sub {
+        .modal-sub { font-size: 11px; color: #b2bec3; }
+
+        /* 제작(설계도) 탭 모달 */
+        #craft-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 390px;
+            background: rgba(28, 37, 46, 0.96);
+            border: 2px solid #d4a373;
+            border-radius: 14px;
+            padding: 18px;
+            color: white;
+            z-index: 22;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+            display: none;
+        }
+        .craft-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+        .craft-header h3 { color: #ffeaa7; font-size: 16px; }
+        #close-craft-btn {
+            background: #e17055;
+            border: none;
+            color: white;
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .bp-card {
+            background: rgba(47, 54, 64, 0.95);
+            border: 1px solid #636e72;
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .bp-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .bp-name { font-size: 15px; font-weight: bold; color: #74b9ff; }
+        .bp-size {
             font-size: 11px;
-            color: #b2bec3;
+            background: #0984e3;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+        .bp-desc { font-size: 12px; color: #dcdde1; line-height: 1.5; }
+        .bp-recipe-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 34px);
+            gap: 3px;
+            justify-content: center;
+            background: rgba(0,0,0,0.35);
+            padding: 8px;
+            border-radius: 8px;
+            margin: 4px 0;
+        }
+        .bp-cell {
+            width: 34px;
+            height: 34px;
+            border: 1px dashed rgba(116, 185, 255, 0.6);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            color: #ffeaa7;
+            background: rgba(9, 132, 227, 0.15);
+        }
+        .bp-cell.empty {
+            border-color: rgba(255,255,255,0.12);
+            background: transparent;
+            color: #636e72;
+        }
+        #select-shop-bp-btn {
+            padding: 9px;
+            background: #00b894;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        #select-shop-bp-btn:hover { background: #00a884; }
+
+        /* 상점 팝업 모달 (완공된 상점과 상호작용 시) */
+        #shop-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 340px;
+            background: rgba(28, 37, 46, 0.96);
+            border: 2px solid #00cec9;
+            border-radius: 14px;
+            padding: 18px;
+            color: white;
+            z-index: 22;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+            display: none;
+            text-align: center;
+        }
+        #shop-modal h3 { color: #81ecec; margin-bottom: 8px; }
+        #shop-modal p { font-size: 12px; color: #dfe6e9; margin-bottom: 14px; line-height: 1.5; }
+        #close-shop-btn {
+            padding: 7px 18px;
+            background: #0984e3;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
         }
 
         /* 인벤토리 (핫바 핸드) UI */
@@ -209,9 +323,7 @@
             user-select: none;
             transition: transform 0.08s, border-color 0.1s;
         }
-        .inv-slot:hover {
-            border-color: #a4b0be;
-        }
+        .inv-slot:hover { border-color: #a4b0be; }
         .inv-slot.selected {
             border-color: #a3cb38;
             background: rgba(163, 203, 56, 0.22);
@@ -316,7 +428,7 @@
             width: fit-content;
         }
         #controls-guide {
-            background: rgba(0, 0, 0, 0.62);
+            background: rgba(0, 0, 0, 0.65);
             color: #f5f6fa;
             padding: 7px 10px;
             border-radius: 6px;
@@ -369,8 +481,9 @@
     <div id="top-left-ui" style="display: none;">
         <button id="sound-toggle">🔊 효과음 켜짐</button>
         <div id="controls-guide">
-            <b>이동:</b> 방향키/WASD &nbsp;|&nbsp; <b>도구 선택:</b> 1~5번<br>
-            <b>밭 개간:</b> Shift 꾹 &nbsp;|&nbsp; <b>심기·물·벌목·수확:</b> Space<br>
+            <b>이동:</b> 방향키/WASD &nbsp;|&nbsp; <b>슬롯:</b> 1~5번<br>
+            <b>버리기:</b> Q &nbsp;|&nbsp; <b>줍기:</b> E &nbsp;|&nbsp; <b>열매먹기:</b> F<br>
+            <b>밭 개간:</b> Shift 꾹 &nbsp;|&nbsp; <b>상호작용:</b> Space<br>
             <b>상태:</b> <span id="terrain-badge">평지</span>
         </div>
     </div>
@@ -393,6 +506,42 @@
             <div id="chop-bar-fill"></div>
         </div>
         <div id="chopping-sub" class="modal-sub">0% (취소: ESC)</div>
+    </div>
+
+    <!-- 제작대 설계도 탭 모달 -->
+    <div id="craft-modal">
+        <div class="craft-header">
+            <h3>🛠️ 제작대 - 건축 설계도 탭</h3>
+            <button id="close-craft-btn">✕</button>
+        </div>
+        <div class="bp-card">
+            <div class="bp-title-row">
+                <span class="bp-name">🏪 상점 설계도</span>
+                <span class="bp-size">크기: 3 × 3 타일</span>
+            </div>
+            <div class="bp-desc">
+                설계도를 평지에 설치한 뒤, 청사진의 각 칸에 <b>Q키(버리기)</b>로 재료를 정확히 놓으면 자동 건설이 시작됩니다.
+            </div>
+            <div class="bp-recipe-grid">
+                <div class="bp-cell">🪵×10</div>
+                <div class="bp-cell empty">빈칸</div>
+                <div class="bp-cell">🪵×10</div>
+                <div class="bp-cell empty">빈칸</div>
+                <div class="bp-cell">🍒×4</div>
+                <div class="bp-cell empty">빈칸</div>
+                <div class="bp-cell">🪵×10</div>
+                <div class="bp-cell empty">빈칸</div>
+                <div class="bp-cell">🪵×10</div>
+            </div>
+            <button id="select-shop-bp-btn">📐 상점 설계도 들고 설치하기</button>
+        </div>
+    </div>
+
+    <!-- 완공된 상점 모달 -->
+    <div id="shop-modal">
+        <h3>🏪 슬라임 마을 상점</h3>
+        <p>축하합니다! 첫 번째 3×3 건축물인 <b>상점</b>이 완공되었습니다.<br>마을 슬라임들이 모여 거래할 수 있는 멋진 거점입니다!</p>
+        <button id="close-shop-btn">닫기 (ESC)</button>
     </div>
 
     <!-- 유튜브 주크박스 패널 -->
@@ -447,23 +596,38 @@
     let players = {};
     let farmlands = {};
     let trees = {};
-    const keys = {};
+    let droppedItems = {};   // {"gx,gy": {"log": 4, "berry": 1}}
+    let structures = {};     // {"gx,gy": {"gx": int, "gy": int, "type": "workbench"|"shop", "w": int, "h": int}}
+    let blueprints = {};     // {"bp_id": {...}}
 
+    const keys = {};
     let gameDay = 1;
     let gameHour = 8.0;
+
+    // 상점 설계도 요구 수량 (클라이언트 가이드 표시용)
+    const SHOP_REQUIREMENTS = [
+        { dx: 0, dy: 0, item: "log",   count: 10 },
+        { dx: 2, dy: 0, item: "log",   count: 10 },
+        { dx: 0, dy: 2, item: "log",   count: 10 },
+        { dx: 2, dy: 2, item: "log",   count: 10 },
+        { dx: 1, dy: 1, item: "berry", count: 4  }
+    ];
+
+    // 설계도 배치 모드 상태 ("shop" 또는 null)
+    let placingBlueprintType = null;
 
     // ==========================================
     // 1. 인벤토리 & 핸드(슬롯) 시스템
     // ==========================================
     const inventoryBar = document.getElementById("inventory-bar");
 
-    // 5칸 인벤토리 정의 (1: 물양동이, 2: 씨앗, 3: 묘목, 4: 원목)
+    // 5칸 인벤토리 정의 (1: 물양동이, 2: 씨앗, 3: 묘목, 4: 원목, 5: 열매)
     const inventory = [
         { id: "bucket",  name: "물양동이", count: null },
         { id: "seed",    name: "씨앗",     count: 5 },
         { id: "sapling", name: "묘목",     count: 3 },
         { id: "log",     name: "원목",     count: 0 },
-        null
+        { id: "berry",   name: "열매",     count: 0 }
     ];
     let selectedSlot = 0;
 
@@ -475,6 +639,7 @@
     }
 
     function addInventoryItem(itemId, amount) {
+        if (!amount || amount <= 0) return;
         const slot = inventory.find(s => s && s.id === itemId);
         if (slot && slot.count !== null) {
             slot.count += amount;
@@ -495,7 +660,6 @@
             numSpan.textContent = i + 1;
             div.appendChild(numSpan);
 
-            // 원목(log)은 0개일 때는 비어 보이고 1개 이상 획득 시 표시
             if (slot && (slot.count === null || slot.count > 0)) {
                 const iconCanvas = document.createElement("canvas");
                 iconCanvas.width = 24;
@@ -529,7 +693,7 @@
         }
     }
 
-    // 아이템 도트 아이콘 그리기 (인벤토리 UI & 슬라임 몸속 흡수 공용)
+    // 아이템 도트 아이콘 그리기 (인벤토리, 슬라임 몸속, 바닥 드랍 공용)
     function drawItemIcon(targetCtx, itemId, cx, cy, scale = 1.0, tintSlime = false) {
         targetCtx.save();
         targetCtx.translate(cx, cy);
@@ -570,18 +734,14 @@
             targetCtx.fillStyle = tintSlime ? "#f6f9d2" : "#ffffff";
             targetCtx.fillRect(-1.5, -1.5, 1.5, 1.5);
         } else if (itemId === "sapling") {
-            // 나무 묘목 도트 아이콘
-            // 뿌리 흙뭉치
             targetCtx.fillStyle = tintSlime ? "#6a8a3a" : "#795548";
             targetCtx.beginPath();
             targetCtx.arc(0, 5, 4, 0, Math.PI * 2);
             targetCtx.fill();
 
-            // 작은 줄기
             targetCtx.fillStyle = tintSlime ? "#789e3c" : "#8d6e63";
             targetCtx.fillRect(-1.2, -2, 2.4, 7);
 
-            // 묘목 잎사귀
             targetCtx.fillStyle = tintSlime ? "#badc58" : "#2ecc71";
             targetCtx.beginPath();
             targetCtx.arc(0, -4, 4.5, 0, Math.PI * 2);
@@ -589,18 +749,15 @@
             targetCtx.arc(3.5, -2, 3, 0, Math.PI * 2);
             targetCtx.fill();
         } else if (itemId === "log") {
-            // 나무 원목 통나무 아이콘
             targetCtx.fillStyle = tintSlime ? "#6d8c3a" : "#6d4c41";
             targetCtx.beginPath();
             targetCtx.roundRect(-7, -4, 14, 8, 2);
             targetCtx.fill();
 
-            // 나무 껍질 결
             targetCtx.fillStyle = tintSlime ? "#58732d" : "#4e342e";
             targetCtx.fillRect(-5, -1.5, 8, 1.2);
             targetCtx.fillRect(-4, 1.5, 7, 1.2);
 
-            // 우측 나이테 단면
             targetCtx.fillStyle = tintSlime ? "#d4ef7a" : "#e6c280";
             targetCtx.beginPath();
             targetCtx.ellipse(5.5, 0, 2.5, 3.8, 0, 0, Math.PI * 2);
@@ -610,6 +767,20 @@
             targetCtx.beginPath();
             targetCtx.arc(5.5, 0, 1, 0, Math.PI * 2);
             targetCtx.fill();
+        } else if (itemId === "berry") {
+            // 빨간 열매 아이콘
+            targetCtx.fillStyle = tintSlime ? "#7cb342" : "#2ecc71";
+            targetCtx.beginPath();
+            targetCtx.ellipse(0, -5, 3.5, 1.8, 0, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            targetCtx.fillStyle = tintSlime ? "#c0ca33" : "#ff3f34";
+            targetCtx.beginPath();
+            targetCtx.arc(0, 1, 5.2, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            targetCtx.fillStyle = tintSlime ? "#f0f4c3" : "#ffdd59";
+            targetCtx.fillRect(-2, -1.5, 2, 2);
         }
 
         targetCtx.restore();
@@ -684,7 +855,7 @@
                 let heightVal = perlin.noise(gx * 0.048, gy * 0.048);
 
                 const distFromCenter = Math.hypot(gx - COLS / 2, gy - ROWS / 2);
-                if (distFromCenter < 5.0) {
+                if (distFromCenter < 6.0) {
                     heightVal = Math.min(heightVal, 0.42);
                 }
 
@@ -789,7 +960,6 @@
         noise.start(now);
     }
 
-    // 벌목 타격음 ("탁! 퍽!")
     function playChopHitSound() {
         if (!soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
@@ -808,11 +978,9 @@
         osc.stop(now + 0.09);
     }
 
-    // 나무 쓰러짐 & 원목 획득음 ("우르르 쿵! 띠링~")
     function playTreeFallSound() {
         if (!soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
-        // 묵직한 쓰러짐 소리
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = "sawtooth";
@@ -827,7 +995,6 @@
         osc.start(now);
         osc.stop(now + 0.26);
 
-        // 획득 맑은 종소리
         [523.25, 659.25, 783.99].forEach((freq, idx) => {
             const o = audioCtx.createOscillator();
             const g = audioCtx.createGain();
@@ -840,6 +1007,24 @@
             g.connect(audioCtx.destination);
             o.start(st);
             o.stop(st + 0.18);
+        });
+    }
+
+    function playBuildCompleteSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const notes = [392.00, 493.88, 587.33, 783.99];
+        notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            const st = audioCtx.currentTime + idx * 0.06;
+            osc.frequency.setValueAtTime(freq, st);
+            gain.gain.setValueAtTime(0.25, st);
+            gain.gain.exponentialRampToValueAtTime(0.001, st + 0.22);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(st);
+            osc.stop(st + 0.22);
         });
     }
 
@@ -1226,7 +1411,32 @@
     });
 
     // ==========================================
-    // 6. 게임 초기화, 시간 UI 업데이트 및 웹소켓 통신
+    // 6. 제작(설계도) & 상점 모달 제어
+    // ==========================================
+    const craftModal = document.getElementById("craft-modal");
+    const closeCraftBtn = document.getElementById("close-craft-btn");
+    const selectShopBpBtn = document.getElementById("select-shop-bp-btn");
+    const shopModal = document.getElementById("shop-modal");
+    const closeShopBtn = document.getElementById("close-shop-btn");
+
+    closeCraftBtn.addEventListener("click", () => {
+        craftModal.style.display = "none";
+    });
+
+    selectShopBpBtn.addEventListener("click", () => {
+        craftModal.style.display = "none";
+        placingBlueprintType = "shop";
+        if (myId && players[myId]) {
+            spawnNotice(players[myId].x, players[myId].y, "📐 원하는 위치로 이동 후 [Space]로 상점 설계도 배치! (취소: ESC)", "#74b9ff");
+        }
+    });
+
+    closeShopBtn.addEventListener("click", () => {
+        shopModal.style.display = "none";
+    });
+
+    // ==========================================
+    // 7. 게임 초기화, 시간 UI 업데이트 및 웹소켓 통신
     // ==========================================
     const loginOverlay = document.getElementById("login-overlay");
     const nicknameInput = document.getElementById("nickname-input");
@@ -1295,6 +1505,9 @@
                 players = data.players;
                 farmlands = data.farmlands || {};
                 trees = data.trees || {};
+                droppedItems = data.dropped_items || {};
+                structures = data.structures || {};
+                blueprints = data.blueprints || {};
                 if (data.map_seed) {
                     generateWorldTerrain(data.map_seed);
                 }
@@ -1352,11 +1565,12 @@
                     spawnBerryHarvestParticles(cx, cy);
                     playBerryBoostSound();
                     if (data.harvester_id === myId && players[myId]) {
-                        speedBoostUntil = Date.now() + 10000;
-                        const gained = data.bonus_seeds || 1;
-                        addInventoryItem("seed", gained);
+                        const berries = data.berries_gained || 2;
+                        const seeds = data.bonus_seeds || 1;
+                        addInventoryItem("berry", berries);
+                        addInventoryItem("seed", seeds);
                         players[myId].held_item = getHeldItem();
-                        spawnNotice(players[myId].x, players[myId].y, `🍒 열매 수확! 신속 + 씨앗 ${gained}개 획득!`, "#ff6b81");
+                        spawnNotice(players[myId].x, players[myId].y, `🍒 열매 ${berries}개 · 🌱 씨앗 ${seeds}개 획득!`, "#ff6b81");
                     }
                 }
             } else if (data.type === "tree_updated") {
@@ -1373,10 +1587,72 @@
                     playTreeFallSound();
                     if (data.chopper_id === myId && players[myId]) {
                         const logs = data.logs_gained || 2;
+                        const saplings = data.saplings_gained || 0;
                         addInventoryItem("log", logs);
+                        if (saplings > 0) {
+                            addInventoryItem("sapling", saplings);
+                        }
                         players[myId].held_item = getHeldItem();
-                        spawnNotice(players[myId].x, players[myId].y, `🪵 벌목 완료! 나무 원목 ${logs}개 획득!`, "#ffeaa7");
+                        const msg = saplings > 0
+                            ? `🪵 원목 ${logs}개 · 🌲 묘목 ${saplings}개 획득!`
+                            : `🪵 벌목 완료! 원목 ${logs}개 획득!`;
+                        spawnNotice(players[myId].x, players[myId].y, msg, "#ffeaa7");
                     }
+                }
+            } else if (data.type === "drops_updated") {
+                if (Object.keys(data.drops).length === 0) {
+                    delete droppedItems[data.key];
+                } else {
+                    droppedItems[data.key] = data.drops;
+                }
+            } else if (data.type === "drops_picked") {
+                delete droppedItems[data.key];
+                if (data.picker_id === myId && players[myId]) {
+                    const gainedTexts = [];
+                    const nameMap = { seed: "씨앗", sapling: "묘목", log: "원목", berry: "열매" };
+                    for (const [itemId, count] of Object.entries(data.items)) {
+                        addInventoryItem(itemId, count);
+                        gainedTexts.push(`${nameMap[itemId] || itemId} ${count}개`);
+                    }
+                    players[myId].held_item = getHeldItem();
+                    playPlantSound();
+                    spawnNotice(players[myId].x, players[myId].y, `🎒 ${gainedTexts.join(", ")} 주움!`, "#55efc4");
+                }
+            } else if (data.type === "workbench_built") {
+                structures[data.key] = data.structure;
+                if (!data.drops || Object.keys(data.drops).length === 0) {
+                    delete droppedItems[data.key];
+                } else {
+                    droppedItems[data.key] = data.drops;
+                }
+                const cx = data.structure.gx * TILE_SIZE + TILE_SIZE / 2;
+                const cy = data.structure.gy * TILE_SIZE + TILE_SIZE / 2;
+                spawnWoodChipParticles(cx, cy, 24);
+                playBuildCompleteSound();
+                if (myId && players[myId]) {
+                    spawnNotice(cx, cy, "🛠️ 제작대가 완성되었습니다! [Space]로 설계도 열기", "#ffeaa7");
+                }
+            } else if (data.type === "blueprint_placed") {
+                blueprints[data.blueprint.id] = data.blueprint;
+                playPlantSound();
+            } else if (data.type === "blueprint_crafting_started") {
+                blueprints[data.blueprint.id] = data.blueprint;
+                // 클라이언트 기준 시간으로 보정하여 부드러운 게이지 표시
+                blueprints[data.blueprint.id].local_start = Date.now();
+                droppedItems = data.dropped_items || {};
+                playTillCompleteSound();
+                if (myId && players[myId]) {
+                    spawnNotice(players[myId].x, players[myId].y, "🔨 모든 재료 투입 완료! 상점 건설 중...", "#74b9ff");
+                }
+            } else if (data.type === "structure_built") {
+                delete blueprints[data.bp_id];
+                structures[data.key] = data.structure;
+                const cx = (data.structure.gx + data.structure.w / 2) * TILE_SIZE;
+                const cy = (data.structure.gy + data.structure.h / 2) * TILE_SIZE;
+                spawnWoodChipParticles(cx, cy, 32);
+                playBuildCompleteSound();
+                if (myId && players[myId]) {
+                    spawnNotice(cx, cy, "🏪 상점 건축물이 완공되었습니다!", "#81ecec");
                 }
             } else if (data.type === "player_chat") {
                 if (players[data.id]) {
@@ -1398,13 +1674,12 @@
     });
 
     // ==========================================
-    // 7. 상호작용 (씨앗, 물주기, 묘목 심기, 벌목 미니게임)
+    // 8. 상호작용 (버리기 Q, 줍기 E, 열매 먹기 F, Space 만능 액션)
     // ==========================================
     let digProgress = 0;
     let lastDigEffect = 0;
     let lastWarnTime = 0;
 
-    // 물주기 모달 상태
     const wateringModal = document.getElementById("watering-modal");
     const targetKeyBox = document.getElementById("target-key-box");
     const waterBarFill = document.getElementById("water-bar-fill");
@@ -1418,7 +1693,6 @@
     let lastFrameTime = performance.now();
     let lastWaterEffect = 0;
 
-    // 벌목 모달 상태
     const choppingModal = document.getElementById("chopping-modal");
     const chopKeyBox = document.getElementById("chop-key-box");
     const chopBarFill = document.getElementById("chop-bar-fill");
@@ -1427,7 +1701,7 @@
     let isChoppingMode = false;
     let choppingTreeKey = null;
     let chopGauge = 0;
-    let chopStage = 2; // 2: 중간 나무, 3: 대형 나무
+    let chopStage = 2;
 
     function pickRandomLetter(exclude) {
         const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -1478,9 +1752,6 @@
 
     function hitChopTree() {
         if (!isChoppingMode || !choppingTreeKey || !players[myId]) return;
-        const me = players[myId];
-
-        // 중간 나무(2)는 타격당 +17%(약 6타), 대형 나무(3)는 타격당 +9.5%(약 10타)
         const gainPerHit = (chopStage === 2) ? 17 : 9.5;
         chopGauge = Math.min(100, chopGauge + gainPerHit);
 
@@ -1508,10 +1779,104 @@
         }
     }
 
+    // 현재 타일에 걸쳐 있는 완공 건축물 찾기
+    function getStructureAt(gx, gy) {
+        for (const s of Object.values(structures)) {
+            if (gx >= s.gx && gx < s.gx + s.w && gy >= s.gy && gy < s.gy + s.h) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    // 현재 타일에 걸쳐 있는 설계도 찾기
+    function getBlueprintAt(gx, gy) {
+        for (const bp of Object.values(blueprints)) {
+            if (gx >= bp.gx && gx < bp.gx + bp.w && gy >= bp.gy && gy < bp.gy + bp.h) {
+                return bp;
+            }
+        }
+        return null;
+    }
+
+    // Q키: 현재 선택한 아이템 1개 바닥에 버리기
+    function handleDropItem() {
+        if (!myId || !players[myId] || isWateringMode || isChoppingMode) return;
+        const me = players[myId];
+        const slot = inventory[selectedSlot];
+
+        if (!slot || slot.count === null || slot.count <= 0) {
+            spawnNotice(me.x, me.y, "버릴 수 없는 도구이거나 아이템이 없습니다!");
+            playErrorSound();
+            return;
+        }
+
+        const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
+        const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
+
+        slot.count -= 1;
+        renderInventoryUI();
+        me.held_item = getHeldItem();
+        playPlantSound();
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+                type: "drop_item",
+                gx: gx,
+                gy: gy,
+                item_id: slot.id,
+                amount: 1
+            }));
+        }
+    }
+
+    // E키: 발밑 바닥 아이템 모두 줍기
+    function handlePickupItems() {
+        if (!myId || !players[myId] || isWateringMode || isChoppingMode) return;
+        const me = players[myId];
+        const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
+        const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
+        const key = `${gx},${gy}`;
+
+        if (!droppedItems[key] || Object.keys(droppedItems[key]).length === 0) {
+            spawnNotice(me.x, me.y, "바닥에 주울 아이템이 없습니다.", "#dfe6e9");
+            return;
+        }
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+                type: "pickup_items",
+                gx: gx,
+                gy: gy
+            }));
+        }
+    }
+
+    // F키: 인벤토리에서 열매(5번) 선택 후 먹기 -> 신속 버프 발동
+    function handleEatBerry() {
+        if (!myId || !players[myId] || isWateringMode || isChoppingMode) return;
+        const me = players[myId];
+        const held = getHeldItem();
+
+        if (held !== "berry" || inventory[4].count <= 0) {
+            spawnNotice(me.x, me.y, "인벤토리에서 [5번 열매]를 선택한 뒤 F키로 먹을 수 있습니다!", "#ff7675");
+            playErrorSound();
+            return;
+        }
+
+        inventory[4].count -= 1;
+        renderInventoryUI();
+        me.held_item = getHeldItem();
+        speedBoostUntil = Date.now() + 10000;
+        spawnBerryHarvestParticles(me.x, me.y);
+        playBerryBoostSound();
+        spawnNotice(me.x, me.y, "🍒 냠냠! 10초간 이동속도 대폭 증가!", "#ff6b81");
+    }
+
+    // Space키 만능 상호작용
     function handleSpaceInteraction() {
         if (!myId || !players[myId] || isWateringMode) return;
 
-        // 이미 벌목 미니게임 중이면 Space를 누를 때마다 도끼질 타격
         if (isChoppingMode) {
             hitChopTree();
             return;
@@ -1525,13 +1890,70 @@
         const tileKey = `${gx},${gy}`;
         const currentLevel = terrainGrid[gy] ? terrainGrid[gy][gx] : 0;
 
-        const farmTile = farmlands[tileKey];
-        const treeTile = trees[tileKey];
+        // 0) 설계도 배치 모드 중일 때 -> Space로 설계도 확정 설치
+        if (placingBlueprintType) {
+            const w = 3, h = 3;
+            let valid = true;
+            for (let dy = 0; dy < h; dy++) {
+                for (let dx = 0; dx < w; dx++) {
+                    const tx = gx + dx;
+                    const ty = gy + dy;
+                    if (tx >= COLS || ty >= ROWS) { valid = false; break; }
+                    const lvl = terrainGrid[ty][tx];
+                    if (lvl > 1 || farmlands[`${tx},${ty}`] || trees[`${tx},${ty}`] || getStructureAt(tx, ty) || getBlueprintAt(tx, ty)) {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (!valid) break;
+            }
 
-        // 1) 나무가 있는 타일 위일 때
+            if (!valid) {
+                spawnNotice(me.x, me.y, "3×3 평지 공간이 부족하거나 장애물이 있습니다!");
+                playErrorSound();
+                return;
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "place_blueprint",
+                    bp_type: placingBlueprintType,
+                    gx: gx,
+                    gy: gy
+                }));
+            }
+            placingBlueprintType = null;
+            return;
+        }
+
+        // 1) 완공된 건축물 위일 때 (제작대 / 상점)
+        const struct = getStructureAt(gx, gy);
+        if (struct) {
+            if (struct.type === "workbench") {
+                craftModal.style.display = "block";
+            } else if (struct.type === "shop") {
+                shopModal.style.display = "block";
+            }
+            return;
+        }
+
+        // 2) 바닥에 나무 원목 4개 이상 버려져 있고 빈 땅일 때 -> 무설계도 제작대 건설!
+        const dropsHere = droppedItems[tileKey] || {};
+        if (!farmlands[tileKey] && !trees[tileKey] && !getBlueprintAt(gx, gy) && (dropsHere.log || 0) >= 4) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "build_workbench",
+                    gx: gx,
+                    gy: gy
+                }));
+            }
+            return;
+        }
+
+        // 3) 나무가 있는 타일 위일 때
+        const treeTile = trees[tileKey];
         if (treeTile) {
             if (treeTile.stage >= 2) {
-                // 중간 나무(2) 또는 대형 나무(3) -> 벌목 미니게임 시작
                 startChoppingMinigame(tileKey, treeTile.stage);
             } else {
                 const chance = treeTile.grow_chance || 50;
@@ -1540,7 +1962,8 @@
             return;
         }
 
-        // 2) 개간된 밭 타일 위일 때
+        // 4) 개간된 밭 타일 위일 때
+        const farmTile = farmlands[tileKey];
         if (farmTile) {
             if (farmTile.stage === 4) {
                 if (ws && ws.readyState === WebSocket.OPEN) {
@@ -1581,9 +2004,9 @@
             return;
         }
 
-        // 3) 밭도 없고 나무도 없는 맨땅일 때 -> 묘목을 들고 평지(level 0)에 있으면 나무 심기
+        // 5) 맨땅 위에서 묘목을 들고 있을 때 -> 평지(level 0)에 나무 심기
         if (held === "sapling") {
-            if (currentLevel === 0) {
+            if (currentLevel === 0 && !getBlueprintAt(gx, gy)) {
                 if (inventory[2].count > 0) {
                     inventory[2].count -= 1;
                     renderInventoryUI();
@@ -1603,8 +2026,7 @@
             return;
         }
 
-        // 그 외 맨땅 안내
-        spawnNotice(me.x, me.y, "Shift 꾹: 밭 개간 / [3번 묘목] 선택 후 Space: 나무 심기", "#dfe6e9");
+        spawnNotice(me.x, me.y, "Shift 꾹: 밭 개간 / 원목 4개 버리고 Space: 제작대", "#dfe6e9");
     }
 
     window.addEventListener("keydown", (e) => {
@@ -1634,18 +2056,35 @@
             return;
         }
 
+        if (e.code === "Escape") {
+            if (isWateringMode) stopWateringMinigame();
+            if (isChoppingMode) stopChoppingMinigame();
+            if (craftModal.style.display === "block") craftModal.style.display = "none";
+            if (shopModal.style.display === "block") shopModal.style.display = "none";
+            if (placingBlueprintType) placingBlueprintType = null;
+            return;
+        }
+
+        // 모달이 열려 있을 때는 게임 조작 차단
+        if (craftModal.style.display === "block" || shopModal.style.display === "block") {
+            return;
+        }
+
         if (!isWateringMode && !isChoppingMode && loginOverlay.style.display === "none") {
             if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code)) {
                 const idx = parseInt(e.code.replace("Digit", ""), 10) - 1;
                 selectInventorySlot(idx);
                 return;
             }
-        }
-
-        if (e.code === "Escape") {
-            if (isWateringMode) stopWateringMinigame();
-            if (isChoppingMode) stopChoppingMinigame();
-            return;
+            if (e.code === "KeyQ" && !keys["KeyQ"]) {
+                handleDropItem();
+            }
+            if (e.code === "KeyE" && !keys["KeyE"]) {
+                handlePickupItems();
+            }
+            if (e.code === "KeyF" && !keys["KeyF"]) {
+                handleEatBerry();
+            }
         }
 
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
@@ -1686,16 +2125,16 @@
         const terrainInfo = TERRAIN_TYPES[currentLevel];
         const tileKey = `${gx},${gy}`;
 
-        // 좌측 상단 현재 발밑 상태 표시
+        const struct = getStructureAt(gx, gy);
         const farm = farmlands[tileKey];
         const tree = trees[tileKey];
-        if (tree) {
+        if (struct) {
+            terrainBadge.textContent = struct.type === "workbench" ? "제작대 (Space: 설계도)" : "마을 상점";
+        } else if (tree) {
             const tName = TREE_STAGE_NAMES[tree.stage] || "나무";
-            if (tree.stage < 3) {
-                terrainBadge.textContent = `${tName} (성장확률 ${tree.grow_chance || 50}%)`;
-            } else {
-                terrainBadge.textContent = `${tName} (벌목 시 원목 5개)`;
-            }
+            terrainBadge.textContent = tree.stage < 3
+                ? `${tName} (성장확률 ${tree.grow_chance || 50}%)`
+                : `${tName} (벌목 시 원목 5개 + 묘목)`;
         } else if (farm) {
             const stName = CROP_STAGE_NAMES[farm.stage] || "밭";
             if (farm.stage >= 1 && farm.stage <= 3) {
@@ -1752,7 +2191,6 @@
                 }
             }
         } else if (isChoppingMode) {
-            // 벌목 중일 때 게이지가 서서히 감소 (연타 유도)
             chopGauge = Math.max(0, chopGauge - 8.0 * dt);
             chopBarFill.style.width = `${chopGauge}%`;
             choppingSub.textContent = `${Math.floor(chopGauge)}% (Space 연타 · 취소: ESC)`;
@@ -1760,7 +2198,7 @@
             if (!trees[choppingTreeKey]) {
                 stopChoppingMinigame();
             }
-        } else {
+        } else if (craftModal.style.display !== "block" && shopModal.style.display !== "block") {
             const shiftPressed = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
 
             if (shiftPressed) {
@@ -1771,10 +2209,10 @@
                         playErrorSound();
                         lastWarnTime = now;
                     }
-                } else if (farmlands[tileKey] || trees[tileKey]) {
+                } else if (farmlands[tileKey] || trees[tileKey] || struct || getBlueprintAt(gx, gy)) {
                     digProgress = 0;
                     if (now - lastWarnTime > 1200) {
-                        spawnNotice(me.x, me.y, "이미 밭이나 나무가 있는 곳입니다!", "#ffeaa7");
+                        spawnNotice(me.x, me.y, "이미 시설물이나 작물이 있는 곳입니다!", "#ffeaa7");
                         lastWarnTime = now;
                     }
                 } else {
@@ -1857,7 +2295,7 @@
     }
 
     // ==========================================
-    // 8. 지형, 밭, 작물, 나무(묘목/중간/대형), 플레이어 렌더링
+    // 9. 지형, 설계도, 드랍 아이템, 건축물, 나무, 플레이어 렌더링
     // ==========================================
     function drawCropStage(centerX, centerY, stage) {
         if (stage === 1) {
@@ -1912,28 +2350,281 @@
         }
     }
 
-    // 나무 3단계 그리기 (1: 묘목, 2: 중간 나무, 3: 대형 나무)
+    // 배치된 설계도 & 설계도 미리보기 & 제작 대기 게이지 그리기
+    function drawBlueprintsAndPreview(now) {
+        // 1. 이미 설치된 설계도들
+        for (const bp of Object.values(blueprints)) {
+            const px = bp.gx * TILE_SIZE;
+            const py = bp.gy * TILE_SIZE;
+            const pw = bp.w * TILE_SIZE;
+            const ph = bp.h * TILE_SIZE;
+
+            ctx.save();
+            // 청사진 바닥 배경
+            ctx.fillStyle = bp.crafting ? "rgba(241, 196, 15, 0.25)" : "rgba(9, 132, 227, 0.24)";
+            ctx.fillRect(px, py, pw, ph);
+
+            ctx.strokeStyle = bp.crafting ? "#f1c40f" : "#74b9ff";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
+            ctx.setLineDash([]);
+
+            if (bp.crafting) {
+                // 제작 대기 게이지 표시
+                const startT = bp.local_start || Date.now();
+                const elapsed = (now - startT) / 1000;
+                const ratio = Math.min(1, Math.max(0, elapsed / (bp.craft_duration || 5.0)));
+
+                const barW = pw - 20;
+                const barH = 12;
+                const bx = px + 10;
+                const by = py + ph / 2 - 6;
+
+                ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
+                ctx.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
+                ctx.fillStyle = "#f1c40f";
+                ctx.fillRect(bx, by, barW * ratio, barH);
+
+                ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#ffffff";
+                ctx.fillText(`🔨 상점 건설 중... ${Math.floor(ratio * 100)}%`, px + pw / 2, by - 6);
+            } else if (bp.type === "shop") {
+                // 각 칸별 요구 재료 가이드 표시
+                for (const req of SHOP_REQUIREMENTS) {
+                    const tx = bp.gx + req.dx;
+                    const ty = bp.gy + req.dy;
+                    const cx = tx * TILE_SIZE + TILE_SIZE / 2;
+                    const cy = ty * TILE_SIZE + TILE_SIZE / 2;
+                    const curDrops = droppedItems[`${tx},${ty}`] || {};
+                    const curCount = curDrops[req.item] || 0;
+                    const fulfilled = curCount >= req.count;
+
+                    ctx.strokeStyle = fulfilled ? "#2ecc71" : "#ffeaa7";
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(tx * TILE_SIZE + 3, ty * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+
+                    ctx.font = "bold 10px 'Malgun Gothic', sans-serif";
+                    ctx.textAlign = "center";
+                    const label = `${req.item === "log" ? "원목" : "열매"} ${curCount}/${req.count}`;
+                    ctx.fillStyle = "rgba(0,0,0,0.75)";
+                    ctx.fillRect(cx - 21, ty * TILE_SIZE + 2, 42, 13);
+                    ctx.fillStyle = fulfilled ? "#55efc4" : "#ffeaa7";
+                    ctx.fillText(label, cx, ty * TILE_SIZE + 12);
+                }
+            }
+            ctx.restore();
+        }
+
+        // 2. 설계도 배치 모드 미리보기 (내 슬라임 위치 기준 3x3)
+        if (placingBlueprintType && myId && players[myId]) {
+            const me = players[myId];
+            const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
+            const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
+            const w = 3, h = 3;
+
+            let valid = true;
+            for (let dy = 0; dy < h; dy++) {
+                for (let dx = 0; dx < w; dx++) {
+                    const tx = gx + dx;
+                    const ty = gy + dy;
+                    if (tx >= COLS || ty >= ROWS) { valid = false; break; }
+                    if (terrainGrid[ty][tx] > 1 || farmlands[`${tx},${ty}`] || trees[`${tx},${ty}`] || getStructureAt(tx, ty) || getBlueprintAt(tx, ty)) {
+                        valid = false;
+                        break;
+                    }
+                }
+            }
+
+            const px = gx * TILE_SIZE;
+            const py = gy * TILE_SIZE;
+            ctx.save();
+            ctx.fillStyle = valid ? "rgba(46, 204, 113, 0.35)" : "rgba(231, 76, 60, 0.35)";
+            ctx.fillRect(px, py, w * TILE_SIZE, h * TILE_SIZE);
+            ctx.strokeStyle = valid ? "#2ecc71" : "#e74c3c";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px, py, w * TILE_SIZE, h * TILE_SIZE);
+
+            ctx.font = "bold 12px 'Malgun Gothic', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(valid ? "[Space] 상점 설계도 설치" : "설치 불가 구역", px + (w * TILE_SIZE) / 2, py - 6);
+            ctx.restore();
+        }
+    }
+
+    // 바닥에 버려진 아이템 그리기
+    function drawDroppedItems() {
+        for (const [key, items] of Object.entries(droppedItems)) {
+            const [gx, gy] = key.split(",").map(Number);
+            const entries = Object.entries(items).filter(([, cnt]) => cnt > 0);
+            if (entries.length === 0) continue;
+
+            const baseX = gx * TILE_SIZE + TILE_SIZE / 2;
+            const baseY = gy * TILE_SIZE + TILE_SIZE / 2 + 4;
+
+            entries.forEach(([itemId, count], idx) => {
+                const ox = baseX + (idx - (entries.length - 1) / 2) * 14;
+                const oy = baseY;
+
+                // 바닥 그림자
+                ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+                ctx.beginPath();
+                ctx.ellipse(ox, oy + 5, 7, 3, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                drawItemIcon(ctx, itemId, ox, oy, 0.95, false);
+
+                // 개수 뱃지
+                ctx.font = "bold 10px 'Malgun Gothic', sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#000000";
+                ctx.fillText(`x${count}`, ox + 1, oy + 13);
+                ctx.fillStyle = "#ffeaa7";
+                ctx.fillText(`x${count}`, ox, oy + 12);
+            });
+        }
+    }
+
+    // 완공된 건축물 그리기 (제작대: 옆면 깎은 통나무 + 윗면 나이테 / 상점: 3x3 목조 상점)
+    function drawStructureEntity(s) {
+        const px = s.gx * TILE_SIZE;
+        const py = s.gy * TILE_SIZE;
+
+        if (s.type === "workbench") {
+            const cx = px + TILE_SIZE / 2;
+            const cy = py + TILE_SIZE / 2;
+
+            // 바닥 그림자
+            ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+            ctx.beginPath();
+            ctx.ellipse(cx, py + TILE_SIZE - 5, 16, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 1) 옆면이 평평하게 깎인 통나무 몸통 (밝은 속살 목재 톤)
+            ctx.fillStyle = "#c68b59";
+            ctx.fillRect(px + 6, py + 14, TILE_SIZE - 12, TILE_SIZE - 19);
+
+            // 양끝 나무 껍질 테두리 (옆면만 깎은 디테일)
+            ctx.fillStyle = "#5d4037";
+            ctx.fillRect(px + 5, py + 14, 3, TILE_SIZE - 19);
+            ctx.fillRect(px + TILE_SIZE - 8, py + 14, 3, TILE_SIZE - 19);
+
+            // 깎인 옆면의 세로 결 & 작업 흔적
+            ctx.fillStyle = "#a46b3e";
+            ctx.fillRect(px + 12, py + 17, 2, TILE_SIZE - 23);
+            ctx.fillRect(px + 25, py + 16, 2, TILE_SIZE - 22);
+
+            // 2) 윗면 원형 절단면 (껍질 테두리 + 밝은 단면 + 선명한 나이테)
+            ctx.fillStyle = "#4e342e";
+            ctx.beginPath();
+            ctx.ellipse(cx, py + 14, 15, 8.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#f3d5a5";
+            ctx.beginPath();
+            ctx.ellipse(cx, py + 14, 12.5, 6.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 나이테 동심원 3겹
+            ctx.strokeStyle = "#b5834b";
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.ellipse(cx, py + 14, 9.2, 4.8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(cx, py + 14, 5.5, 2.8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 중심 심재 점
+            ctx.fillStyle = "#8d5b2c";
+            ctx.beginPath();
+            ctx.arc(cx, py + 14, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+        } else if (s.type === "shop") {
+            const pw = s.w * TILE_SIZE;
+            const ph = s.h * TILE_SIZE;
+            const cx = px + pw / 2;
+
+            // 상점 전체 그림자
+            ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+            ctx.fillRect(px + 6, py + ph - 10, pw - 12, 12);
+
+            // 목조 건물 벽체
+            ctx.fillStyle = "#d4a373";
+            ctx.fillRect(px + 10, py + 36, pw - 20, ph - 44);
+            ctx.strokeStyle = "#5d4037";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 10, py + 36, pw - 20, ph - 44);
+
+            // 나무 기둥
+            ctx.fillStyle = "#6d4c41";
+            ctx.fillRect(px + 10, py + 36, 8, ph - 44);
+            ctx.fillRect(px + pw - 18, py + 36, 8, ph - 44);
+
+            // 진열대 & 열매 바구니
+            ctx.fillStyle = "#8d6e63";
+            ctx.fillRect(px + 22, py + ph - 32, pw - 44, 14);
+            ctx.fillStyle = "#ff3f34";
+            ctx.beginPath();
+            ctx.arc(px + 34, py + ph - 34, 4, 0, Math.PI * 2);
+            ctx.arc(px + 42, py + ph - 34, 4, 0, Math.PI * 2);
+            ctx.arc(px + pw - 36, py + ph - 34, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 지붕 (청록색 & 크림색 스트라이프 차양)
+            ctx.fillStyle = "#0097e6";
+            ctx.beginPath();
+            ctx.moveTo(px + 4, py + 40);
+            ctx.lineTo(px + 18, py + 10);
+            ctx.lineTo(px + pw - 18, py + 10);
+            ctx.lineTo(px + pw - 4, py + 40);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#192a56";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 차양 물결 장식
+            for (let i = 0; i < 6; i++) {
+                ctx.fillStyle = i % 2 === 0 ? "#00a8ff" : "#f5f6fa";
+                ctx.fillRect(px + 8 + i * 17.3, py + 36, 17.3, 8);
+            }
+
+            // 상점 간판
+            ctx.fillStyle = "#2f3640";
+            ctx.fillRect(cx - 26, py + 16, 52, 16);
+            ctx.strokeStyle = "#ffeaa7";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(cx - 26, py + 16, 52, 16);
+
+            ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#ffeaa7";
+            ctx.fillText("SHOP", cx, py + 28);
+        }
+    }
+
     function drawTreeEntity(tree, now) {
         const cx = tree.gx * TILE_SIZE + TILE_SIZE / 2;
         const baseY = tree.gy * TILE_SIZE + TILE_SIZE * 0.72;
-        // 벌목 중일 때 나무가 흔들리는 연출
         let shakeX = 0;
         if (isChoppingMode && choppingTreeKey === `${tree.gx},${tree.gy}`) {
             shakeX = Math.sin(now / 25) * 3;
         }
 
         if (tree.stage === 1) {
-            // 1단계: 묘목 (작은 나무 줄기 + 귀여운 잎사귀)
             ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
             ctx.beginPath();
             ctx.ellipse(cx, baseY + 2, 7, 3, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // 줄기
             ctx.fillStyle = "#795548";
             ctx.fillRect(cx - 2, baseY - 10, 4, 11);
 
-            // 잎사귀 뭉치
             ctx.fillStyle = "#2ecc71";
             ctx.beginPath();
             ctx.arc(cx, baseY - 13, 7, 0, Math.PI * 2);
@@ -1941,19 +2632,16 @@
             ctx.arc(cx + 5, baseY - 10, 4.5, 0, Math.PI * 2);
             ctx.fill();
         } else if (tree.stage === 2) {
-            // 2단계: 중간 나무 (벌목 시 원목 2개)
             ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
             ctx.beginPath();
             ctx.ellipse(cx, baseY + 3, 15, 6, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // 기둥
             ctx.fillStyle = "#6d4c41";
             ctx.fillRect(cx - 4 + shakeX, baseY - 22, 8, 24);
             ctx.fillStyle = "#4e342e";
             ctx.fillRect(cx + 1 + shakeX, baseY - 22, 3, 24);
 
-            // 풍성한 나뭇잎 (2중 레이어)
             ctx.fillStyle = "#1e8449";
             ctx.beginPath();
             ctx.arc(cx + shakeX, baseY - 28, 16, 0, Math.PI * 2);
@@ -1968,20 +2656,17 @@
             ctx.arc(cx + 7 + shakeX, baseY - 25, 9, 0, Math.PI * 2);
             ctx.fill();
         } else if (tree.stage === 3) {
-            // 3단계: 대형 나무 (벌목 시 원목 5개)
             ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
             ctx.beginPath();
             ctx.ellipse(cx, baseY + 4, 22, 8, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // 굵은 기둥 & 뿌리
             ctx.fillStyle = "#5d4037";
             ctx.fillRect(cx - 6 + shakeX, baseY - 32, 12, 35);
             ctx.fillRect(cx - 9 + shakeX, baseY - 3, 18, 5);
             ctx.fillStyle = "#3e2723";
             ctx.fillRect(cx + 2 + shakeX, baseY - 32, 4, 35);
 
-            // 거대한 3단 수관
             ctx.fillStyle = "#145a32";
             ctx.beginPath();
             ctx.arc(cx + shakeX, baseY - 38, 22, 0, Math.PI * 2);
@@ -2059,14 +2744,13 @@
             }
         }
 
-        // 풀잎/꽃 장식
         for (const item of mapDetails) {
             if (item.x < camera.x - 20 || item.x > camera.x + canvas.width + 20 ||
                 item.y < camera.y - 20 || item.y > camera.y + canvas.height + 20) {
                 continue;
             }
             const k = `${item.gx},${item.gy}`;
-            if (farmlands[k] || trees[k]) continue;
+            if (farmlands[k] || trees[k] || getStructureAt(item.gx, item.gy)) continue;
 
             if (item.kind === "grass") {
                 ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
@@ -2082,30 +2766,38 @@
         }
 
         // 내 슬라임 발밑 상호작용 힌트 표시
-        if (myId && players[myId] && !isWateringMode && !isChoppingMode) {
+        if (myId && players[myId] && !isWateringMode && !isChoppingMode && !placingBlueprintType) {
             const me = players[myId];
             const held = getHeldItem();
             const gx = Math.floor(me.x / TILE_SIZE);
             const gy = Math.floor((me.y + 10) / TILE_SIZE);
             const key = `${gx},${gy}`;
+            const struct = getStructureAt(gx, gy);
             const farm = farmlands[key];
             const tree = trees[key];
+            const dropsHere = droppedItems[key] || {};
             const level = terrainGrid[gy] ? terrainGrid[gy][gx] : 0;
 
             let hintText = null;
             let hintColor = "#ffffff";
 
-            if (tree) {
+            if (struct) {
+                hintText = struct.type === "workbench" ? "[Space] 제작대(설계도 탭) 열기" : "[Space] 상점 열기";
+                hintColor = "#ffeaa7";
+            } else if (!farm && !tree && (dropsHere.log || 0) >= 4) {
+                hintText = "[Space] 제작대 만들기 (원목 4개 소모)";
+                hintColor = "#fab1a0";
+            } else if (tree) {
                 if (tree.stage === 2) {
-                    hintText = "[Space] 벌목하기 (원목 2개)";
+                    hintText = "[Space] 벌목 (원목 2개 · 묘목 50%)";
                     hintColor = "#fab1a0";
                 } else if (tree.stage === 3) {
-                    hintText = "[Space] 벌목하기 (원목 5개)";
+                    hintText = "[Space] 벌목 (원목 5개 · 묘목 1~2개)";
                     hintColor = "#ffeaa7";
                 }
             } else if (farm) {
                 if (farm.stage === 4) {
-                    hintText = "[Space] 빨간 열매 수확 (신속)";
+                    hintText = "[Space] 빨간 열매 수확";
                     hintColor = "#ff6b81";
                 } else if (farm.stage === 0) {
                     if (held === "seed") {
@@ -2127,6 +2819,9 @@
             } else if (held === "sapling" && level === 0) {
                 hintText = "[Space] 나무 묘목 심기";
                 hintColor = "#55efc4";
+            } else if (Object.keys(dropsHere).length > 0) {
+                hintText = "[E] 바닥 아이템 줍기";
+                hintColor = "#81ecec";
             }
 
             if (hintText) {
@@ -2154,10 +2849,16 @@
         ctx.restore();
     }
 
-    // 나무와 플레이어를 Y좌표 기준으로 함께 정렬하여 앞뒤 원근감 자연스럽게 렌더링
-    function drawTreesAndPlayers() {
+    // 건축물, 나무, 플레이어를 Y좌표 기준으로 함께 정렬하여 렌더링
+    function drawEntitiesSorted() {
         const now = Date.now();
         const renderQueue = [];
+
+        for (const key in structures) {
+            const s = structures[key];
+            const sy = (s.gy + s.h) * TILE_SIZE - 4;
+            renderQueue.push({ type: "structure", y: sy, data: s });
+        }
 
         for (const key in trees) {
             const t = trees[key];
@@ -2180,6 +2881,10 @@
         const baseH = frameH * drawScale;
 
         for (const item of renderQueue) {
+            if (item.type === "structure") {
+                drawStructureEntity(item.data);
+                continue;
+            }
             if (item.type === "tree") {
                 drawTreeEntity(item.data, now);
                 continue;
@@ -2188,13 +2893,11 @@
             const p = item.data;
             if (!slimeImg.complete || slimeImg.naturalWidth === 0) continue;
 
-            // 1. 그림자
             ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
             ctx.beginPath();
             ctx.ellipse(p.x, p.y + baseH * 0.35, baseW * 0.38, baseH * 0.15, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // 2. 열매 신속 버프 오라
             if (p.boosted) {
                 ctx.save();
                 ctx.strokeStyle = "rgba(255, 107, 129, 0.85)";
@@ -2205,7 +2908,6 @@
                 ctx.restore();
             }
 
-            // 3. 슬라임 본체 및 몸속 아이템 렌더링
             const animSpeed = p.boosted ? 105 : 150;
             const animStep = Math.floor(now / animSpeed) % 2;
             let frameIndex = p.dir || 0;
@@ -2280,7 +2982,6 @@
                 drawItemInsideSlime(p.held_item, p.x, p.y + offsetY, now, isSquashed);
             }
 
-            // 4. 이름표
             ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
             ctx.textAlign = "center";
             const nameY = p.y - baseH / 2 - 8;
@@ -2293,7 +2994,6 @@
             ctx.fillStyle = p.boosted ? "#ff6b81" : ((p.id === myId) ? "#a3cb38" : "#ffffff");
             ctx.fillText(displayName, p.x, nameY);
 
-            // 5. 채팅 말풍선
             if (p.chat && p.chatExpire && now < p.chatExpire) {
                 ctx.font = "14px 'Malgun Gothic', sans-serif";
                 const textWidth = ctx.measureText(p.chat).width;
@@ -2324,7 +3024,7 @@
     }
 
     // ==========================================
-    // 9. 시간대별 햇빛 & 밤 조명 오버레이 렌더링
+    // 10. 시간대별 햇빛 & 밤 조명 오버레이 및 미니맵
     // ==========================================
     function drawSunlightLighting() {
         let tintColor = null;
@@ -2396,9 +3096,12 @@
         for (let gy = 0; gy < ROWS; gy++) {
             for (let gx = 0; gx < COLS; gx++) {
                 const key = `${gx},${gy}`;
+                const struct = getStructureAt(gx, gy);
                 const farm = farmlands[key];
                 const tree = trees[key];
-                if (tree) {
+                if (struct) {
+                    ctx.fillStyle = struct.type === "shop" ? "#00a8ff" : "#e1b12c";
+                } else if (tree) {
                     ctx.fillStyle = tree.stage === 3 ? "#145a32" : "#27ae60";
                 } else if (farm) {
                     if (farm.stage === 4) ctx.fillStyle = "#ff3f34";
@@ -2435,8 +3138,10 @@
         ctx.save();
         ctx.translate(-camera.x, -camera.y);
         drawWorldAndFarmlands();
+        drawBlueprintsAndPreview(Date.now());
+        drawDroppedItems();
         updateAndDrawEffects();
-        drawTreesAndPlayers();
+        drawEntitiesSorted();
         ctx.restore();
 
         drawSunlightLighting();
