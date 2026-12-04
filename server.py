@@ -11,9 +11,10 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 players = {}
 connections = {}
-farmlands = {}  # 개간된 밭 타일 저장 {"gx,gy": {"gx": int, "gy": int}}
+# 개간된 밭 타일 저장: {"gx,gy": {"gx": int, "gy": int, "has_seed": bool, "watered": bool}}
+farmlands = {}
 current_youtube_id = None
-map_seed = random.randint(1, 999999)  # 모든 플레이어가 동일한 펄린 노이즈 지형을 보도록 시드 고정
+map_seed = random.randint(1, 999999)
 
 @app.get("/")
 async def get_index():
@@ -45,11 +46,12 @@ async def websocket_endpoint(websocket: WebSocket):
                 players[player_id] = {
                     "id": player_id,
                     "name": name,
-                    "x": 800,   # 확장된 맵(1600x1200)의 중앙 스폰
+                    "x": 800,
                     "y": 600,
                     "dir": 0,
                     "moving": False,
                     "digging": False,
+                    "watering": False,
                     "chat": ""
                 }
                 await websocket.send_text(json.dumps({
@@ -72,6 +74,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     players[player_id]["dir"] = data["dir"]
                     players[player_id]["moving"] = data["moving"]
                     players[player_id]["digging"] = data.get("digging", False)
+                    players[player_id]["watering"] = data.get("watering", False)
                     await broadcast({
                         "type": "player_moved",
                         "id": player_id,
@@ -79,21 +82,48 @@ async def websocket_endpoint(websocket: WebSocket):
                         "y": data["y"],
                         "dir": data["dir"],
                         "moving": data["moving"],
-                        "digging": players[player_id]["digging"]
+                        "digging": players[player_id]["digging"],
+                        "watering": players[player_id]["watering"]
                     })
 
             elif msg_type == "till_soil":
-                # 타일 좌표를 받아 밭으로 변환
                 gx = int(data["gx"])
                 gy = int(data["gy"])
                 key = f"{gx},{gy}"
                 if key not in farmlands:
-                    farmlands[key] = {"gx": gx, "gy": gy}
-                    await broadcast({
-                        "type": "soil_tilled",
-                        "key": key,
+                    farmlands[key] = {
                         "gx": gx,
-                        "gy": gy
+                        "gy": gy,
+                        "has_seed": False,
+                        "watered": False
+                    }
+                    await broadcast({
+                        "type": "soil_updated",
+                        "key": key,
+                        "tile": farmlands[key],
+                        "action": "till"
+                    })
+
+            elif msg_type == "plant_seed":
+                key = data.get("key")
+                if key in farmlands and not farmlands[key]["has_seed"]:
+                    farmlands[key]["has_seed"] = True
+                    await broadcast({
+                        "type": "soil_updated",
+                        "key": key,
+                        "tile": farmlands[key],
+                        "action": "plant"
+                    })
+
+            elif msg_type == "water_soil":
+                key = data.get("key")
+                if key in farmlands and farmlands[key]["has_seed"] and not farmlands[key]["watered"]:
+                    farmlands[key]["watered"] = True
+                    await broadcast({
+                        "type": "soil_updated",
+                        "key": key,
+                        "tile": farmlands[key],
+                        "action": "water"
                     })
 
             elif msg_type == "chat":
