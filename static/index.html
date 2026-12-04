@@ -37,7 +37,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            z-index: 20;
+            z-index: 25;
             color: white;
         }
         #login-box {
@@ -68,6 +68,71 @@
             font-weight: bold;
         }
         #join-btn:hover { background: #44bd32; }
+
+        /* 물주기 QTE 미니게임 오버레이 UI */
+        #watering-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -135%);
+            background: rgba(25, 34, 43, 0.92);
+            border: 2px solid #3498db;
+            border-radius: 12px;
+            padding: 14px 20px;
+            width: 280px;
+            text-align: center;
+            color: white;
+            z-index: 15;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+            display: none;
+        }
+        #watering-title {
+            font-size: 13px;
+            color: #74b9ff;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        #target-key-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 52px;
+            height: 52px;
+            background: #0984e3;
+            border: 3px solid #dfe6e9;
+            border-radius: 10px;
+            font-size: 26px;
+            font-weight: bold;
+            color: #ffffff;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 0 #2d3436;
+            transition: transform 0.08s, background 0.1s;
+        }
+        #target-key-box.holding {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #2d3436;
+            background: #00cec9;
+            border-color: #ffeaa7;
+        }
+        #water-bar-bg {
+            width: 100%;
+            height: 14px;
+            background: #2d3436;
+            border-radius: 7px;
+            overflow: hidden;
+            border: 1px solid #636e72;
+            margin-bottom: 6px;
+        }
+        #water-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #0984e3, #00cec9);
+            transition: width 0.05s linear;
+        }
+        #watering-sub {
+            font-size: 11px;
+            color: #b2bec3;
+        }
 
         /* 상단 유튜브 주크박스 UI */
         #youtube-panel {
@@ -123,7 +188,7 @@
             background: #000;
         }
 
-        /* 상단 좌측 사운드 토글 및 지형/조작 안내 */
+        /* 상단 좌측 사운드 토글 및 조작 안내 */
         #top-left-ui {
             position: absolute;
             top: 12px;
@@ -149,7 +214,7 @@
             padding: 7px 11px;
             border-radius: 6px;
             font-size: 11px;
-            line-height: 1.5;
+            line-height: 1.55;
         }
         #terrain-badge {
             color: #a3cb38;
@@ -191,9 +256,20 @@
         <button id="sound-toggle">🔊 효과음 켜짐</button>
         <div id="controls-guide">
             <b>이동:</b> 방향키 / WASD &nbsp;|&nbsp; <b>채팅:</b> Enter<br>
-            <b>밭 만들기:</b> Shift 꾹 (평지·약간 높은 평지만 가능)<br>
+            <b>밭 개간:</b> Shift 꾹 (평지·약간 높은 평지)<br>
+            <b>씨앗 심기 / 물주기:</b> 밭 위에서 Space<br>
             <b>현재 지형:</b> <span id="terrain-badge">평지</span>
         </div>
+    </div>
+
+    <!-- 물주기 미니게임 창 -->
+    <div id="watering-modal">
+        <div id="watering-title">💧 아래 키를 꾹 눌러 물을 주세요!</div>
+        <div id="target-key-box">A</div>
+        <div id="water-bar-bg">
+            <div id="water-bar-fill"></div>
+        </div>
+        <div id="watering-sub">0% (3초마다 키 변경 · 취소: ESC)</div>
     </div>
 
     <!-- 유튜브 주크박스 패널 -->
@@ -229,14 +305,12 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    // 4배 확장된 월드 설정 (800x600 -> 1600x1200)
     const WORLD_WIDTH = 1600;
     const WORLD_HEIGHT = 1200;
     const TILE_SIZE = 40;
     const COLS = WORLD_WIDTH / TILE_SIZE;  // 40칸
     const ROWS = WORLD_HEIGHT / TILE_SIZE; // 30칸
 
-    // 카메라 좌표
     const camera = { x: 400, y: 300 };
 
     const slimeImg = new Image();
@@ -249,12 +323,11 @@
     const keys = {};
 
     // ==========================================
-    // 1. 펄린 노이즈 (Perlin Noise) & 지형 생성 알고리즘
+    // 1. 단조롭고 큼직하게 뭉친 펄린 노이즈 지형 생성
     // ==========================================
     let terrainGrid = [];
     let mapDetails = [];
 
-    // 4단계 지형 정의 (위로 갈수록 어두워짐)
     const TERRAIN_TYPES = [
         { level: 0, name: "평지",          color: "#78b159", canFarm: true },
         { level: 1, name: "약간 높은 평지", color: "#629c44", canFarm: true },
@@ -262,14 +335,12 @@
         { level: 3, name: "산",            color: "#355c22", canFarm: false }
     ];
 
-    // 시드 기반 2D 펄린 노이즈 클래스
     class PerlinNoise {
         constructor(seed) {
             this.p = new Uint8Array(512);
             const perm = new Uint8Array(256);
             for (let i = 0; i < 256; i++) perm[i] = i;
 
-            // 시드 기반 피셔-예이츠 셔플
             let s = seed || 12345;
             for (let i = 255; i > 0; i--) {
                 s = (s * 16807) % 2147483647;
@@ -305,7 +376,6 @@
                 this.lerp(u, this.grad(this.p[A], x, y), this.grad(this.p[B], x - 1, y)),
                 this.lerp(u, this.grad(this.p[A + 1], x, y - 1), this.grad(this.p[B + 1], x - 1, y - 1))
             );
-            // 결과값을 대략 0.0 ~ 1.0 범위로 정규화
             return (res + 1.5) / 3.0;
         }
     }
@@ -315,25 +385,22 @@
         terrainGrid = [];
         mapDetails = [];
 
-        // 40x30 타일 높이 계산
+        // 낮은 주파수(0.048) 단일 옥타브를 사용하여 언덕과 산이 자잘하게 갈라지지 않고 큰 덩어리로 뭉치게 생성
         for (let gy = 0; gy < ROWS; gy++) {
             const row = [];
             for (let gx = 0; gx < COLS; gx++) {
-                // 옥타브 합성으로 자연스러운 지형 기복 생성
-                const n1 = perlin.noise(gx * 0.11, gy * 0.11);
-                const n2 = perlin.noise(gx * 0.25 + 50, gy * 0.25 + 50) * 0.25;
-                let heightVal = (n1 + n2) / 1.25;
+                let heightVal = perlin.noise(gx * 0.048, gy * 0.048);
 
-                // 맵 정중앙 스폰 지점(20, 15) 주변은 항상 평지로 보장
+                // 맵 중앙 스폰 구역은 넓고 완만한 평지로 보장
                 const distFromCenter = Math.hypot(gx - COLS / 2, gy - ROWS / 2);
-                if (distFromCenter < 3.5) {
-                    heightVal = 0.35;
+                if (distFromCenter < 5.0) {
+                    heightVal = Math.min(heightVal, 0.42);
                 }
 
                 let level = 0;
-                if (heightVal < 0.46) level = 0;      // 평지
-                else if (heightVal < 0.58) level = 1; // 약간 높은 평지
-                else if (heightVal < 0.70) level = 2; // 언덕
+                if (heightVal < 0.47) level = 0;      // 평지
+                else if (heightVal < 0.57) level = 1; // 약간 높은 평지
+                else if (heightVal < 0.67) level = 2; // 언덕
                 else level = 3;                       // 산
 
                 row.push(level);
@@ -341,14 +408,14 @@
             terrainGrid.push(row);
         }
 
-        // 시드 기반 풀잎/꽃/바위 장식 배치
+        // 시드 기반 풀잎/꽃 장식
         let s = seed;
         const nextRand = () => {
             s = (s * 16807) % 2147483647;
             return (s - 1) / 2147483646;
         };
 
-        for (let i = 0; i < 350; i++) {
+        for (let i = 0; i < 280; i++) {
             const rx = nextRand() * WORLD_WIDTH;
             const ry = nextRand() * WORLD_HEIGHT;
             const gx = Math.floor(rx / TILE_SIZE);
@@ -366,11 +433,10 @@
         }
     }
 
-    // 초기 임시 지형 생성 (서버 접속 후 서버 시드로 덮어씀)
     generateWorldTerrain(12345);
 
     // ==========================================
-    // 2. Web Audio API 슬라임 효과음 시스템
+    // 2. Web Audio API 효과음 시스템
     // ==========================================
     let audioCtx = null;
     let soundEnabled = true;
@@ -453,6 +519,63 @@
         });
     }
 
+    function playPlantSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
+
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+    }
+
+    function playWaterTickSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        const randFreq = 500 + Math.random() * 250;
+        osc.frequency.setValueAtTime(randFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(randFreq * 1.4, now + 0.06);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+    }
+
+    function playWaterCompleteSound() {
+        if (!soundEnabled || !audioCtx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            const startTime = audioCtx.currentTime + idx * 0.06;
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.24, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.22);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.22);
+        });
+    }
+
     function playErrorSound() {
         if (!soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
@@ -515,10 +638,10 @@
     });
 
     // ==========================================
-    // 3. 파티클 및 플로팅 알림 시스템
+    // 3. 파티클 및 알림 시스템
     // ==========================================
     const particles = [];
-    const floatingNotices = []; // "언덕/산에는 밭을 만들 수 없습니다!" 등의 안내 문구
+    const floatingNotices = [];
 
     function spawnNotice(x, y, text, color = "#ff7675") {
         floatingNotices.push({
@@ -547,7 +670,7 @@
     }
 
     function spawnDigParticles(x, y) {
-        const colors = ["#795548", "#5d4037", "#a1887f", "#8d6e63", "#78b159"];
+        const colors = ["#8a5a24", "#c68b38", "#a66d1e", "#5c3811", "#78b159"];
         for (let i = 0; i < 6; i++) {
             const angle = Math.random() * Math.PI * 2;
             const speed = Math.random() * 3.2 + 1.2;
@@ -560,6 +683,25 @@
                 size: Math.random() * 4.5 + 3,
                 alpha: 1.0,
                 decay: 0.03,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+    }
+
+    function spawnWaterParticles(x, y, count = 4) {
+        const colors = ["#74b9ff", "#0984e3", "#81ecec", "#ffffff"];
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 2.6 + 0.8;
+            particles.push({
+                x: x + (Math.random() - 0.5) * 16,
+                y: y + (Math.random() - 0.5) * 10,
+                vx: Math.cos(angle) * speed,
+                vy: -Math.random() * 2.5 - 0.8,
+                gravity: 0.16,
+                size: Math.random() * 3.5 + 2,
+                alpha: 1.0,
+                decay: 0.035,
                 color: colors[Math.floor(Math.random() * colors.length)]
             });
         }
@@ -708,11 +850,22 @@
                     players[data.id].dir = data.dir;
                     players[data.id].moving = data.moving;
                     players[data.id].digging = data.digging;
+                    players[data.id].watering = data.watering;
                 }
-            } else if (data.type === "soil_tilled") {
-                farmlands[data.key] = { gx: data.gx, gy: data.gy };
-                spawnDigParticles(data.gx * TILE_SIZE + TILE_SIZE / 2, data.gy * TILE_SIZE + TILE_SIZE / 2);
-                playTillCompleteSound();
+            } else if (data.type === "soil_updated") {
+                farmlands[data.key] = data.tile;
+                const cx = data.tile.gx * TILE_SIZE + TILE_SIZE / 2;
+                const cy = data.tile.gy * TILE_SIZE + TILE_SIZE / 2;
+
+                if (data.action === "till") {
+                    spawnDigParticles(cx, cy);
+                    playTillCompleteSound();
+                } else if (data.action === "plant") {
+                    playPlantSound();
+                } else if (data.action === "water") {
+                    spawnWaterParticles(cx, cy, 22);
+                    playWaterCompleteSound();
+                }
             } else if (data.type === "player_chat") {
                 if (players[data.id]) {
                     players[data.id].chat = data.text;
@@ -733,11 +886,85 @@
     });
 
     // ==========================================
-    // 6. 입력 및 밭 개간 로직
+    // 6. 입력, 씨앗 심기 & 물주기 QTE 시스템
     // ==========================================
     let digProgress = 0;
     let lastDigEffect = 0;
     let lastWarnTime = 0;
+
+    // 물주기 QTE 상태 변수
+    const wateringModal = document.getElementById("watering-modal");
+    const targetKeyBox = document.getElementById("target-key-box");
+    const waterBarFill = document.getElementById("water-bar-fill");
+    const wateringSub = document.getElementById("watering-sub");
+
+    let isWateringMode = false;
+    let wateringTileKey = null;
+    let waterGauge = 0;           // 0 ~ 100
+    let targetLetter = "A";       // 현재 눌러야 하는 A~Z 글자
+    let lastKeyChangeTime = 0;    // 3초 타이머
+    let lastFrameTime = performance.now();
+    let lastWaterEffect = 0;
+
+    function pickRandomLetter(exclude) {
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let next = alphabet[Math.floor(Math.random() * alphabet.length)];
+        while (next === exclude) {
+            next = alphabet[Math.floor(Math.random() * alphabet.length)];
+        }
+        return next;
+    }
+
+    function startWateringMinigame(tileKey) {
+        isWateringMode = true;
+        wateringTileKey = tileKey;
+        waterGauge = 5; // 시작 시 약간의 여유 게이지 부여
+        targetLetter = pickRandomLetter("");
+        lastKeyChangeTime = Date.now();
+
+        targetKeyBox.textContent = targetLetter;
+        targetKeyBox.classList.remove("holding");
+        waterBarFill.style.width = `${waterGauge}%`;
+        wateringModal.style.display = "block";
+    }
+
+    function stopWateringMinigame() {
+        isWateringMode = false;
+        wateringTileKey = null;
+        waterGauge = 0;
+        wateringModal.style.display = "none";
+    }
+
+    function handleSpaceInteraction() {
+        if (!myId || !players[myId] || isWateringMode) return;
+        const me = players[myId];
+
+        const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
+        const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
+        const tileKey = `${gx},${gy}`;
+        const farmTile = farmlands[tileKey];
+
+        if (!farmTile) {
+            spawnNotice(me.x, me.y, "먼저 Shift를 꾹 눌러 밭을 만들어주세요!");
+            playErrorSound();
+            return;
+        }
+
+        if (!farmTile.has_seed) {
+            // 1단계: 씨앗 심기
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "plant_seed",
+                    key: tileKey
+                }));
+            }
+        } else if (!farmTile.watered) {
+            // 2단계: 물주기 미니게임 시작
+            startWateringMinigame(tileKey);
+        } else {
+            spawnNotice(me.x, me.y, "이미 촉촉하게 물을 준 밭입니다!", "#74b9ff");
+        }
+    }
 
     window.addEventListener("keydown", (e) => {
         if (document.activeElement === chatInput) {
@@ -766,9 +993,20 @@
             return;
         }
 
-        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        // 물주기 미니게임 중 ESC를 누르면 취소
+        if (isWateringMode && e.code === "Escape") {
+            stopWateringMinigame();
+            return;
+        }
+
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
             e.preventDefault();
         }
+
+        if (e.code === "Space" && !keys["Space"] && loginOverlay.style.display === "none") {
+            handleSpaceInteraction();
+        }
+
         keys[e.code] = true;
     });
 
@@ -781,98 +1019,154 @@
     });
 
     let lastSent = 0;
-    function update() {
+    function update(dt) {
         if (!myId || !players[myId]) return;
 
         const me = players[myId];
         const now = Date.now();
 
-        // 현재 슬라임 발밑 타일 좌표 및 지형 확인
         const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
         const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
         const currentLevel = terrainGrid[gy] ? terrainGrid[gy][gx] : 0;
         const terrainInfo = TERRAIN_TYPES[currentLevel];
         const tileKey = `${gx},${gy}`;
 
-        // 상단 UI에 현재 밟고 있는 지형 표시
-        terrainBadge.textContent = farmlands[tileKey] ? `${terrainInfo.name} (밭)` : terrainInfo.name;
+        // 현재 지형 UI 텍스트 갱신
+        let statusSuffix = "";
+        if (farmlands[tileKey]) {
+            if (farmlands[tileKey].watered) statusSuffix = " (물 준 밭)";
+            else if (farmlands[tileKey].has_seed) statusSuffix = " (씨앗 심은 밭)";
+            else statusSuffix = " (빈 밭)";
+        }
+        terrainBadge.textContent = `${terrainInfo.name}${statusSuffix}`;
         terrainBadge.style.color = terrainInfo.canFarm ? "#a3cb38" : "#ff7675";
 
-        const shiftPressed = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
         let isDigging = false;
         let dx = 0;
         let dy = 0;
         let isMoving = false;
 
-        if (shiftPressed) {
-            if (!terrainInfo.canFarm) {
-                // 언덕(2) 또는 산(3)에서는 밭을 만들 수 없음
-                digProgress = 0;
-                if (now - lastWarnTime > 1200) {
-                    spawnNotice(me.x, me.y, `${terrainInfo.name}에는 밭을 만들 수 없습니다!`);
-                    playErrorSound();
-                    lastWarnTime = now;
-                }
-            } else if (farmlands[tileKey]) {
-                // 이미 밭인 타일
-                digProgress = 0;
-                if (now - lastWarnTime > 1200) {
-                    spawnNotice(me.x, me.y, "이미 밭으로 개간된 곳입니다!", "#ffeaa7");
-                    lastWarnTime = now;
+        // ------------------------------------------
+        // 물주기 미니게임 진행 로직 (이동/개간 잠금)
+        // ------------------------------------------
+        if (isWateringMode) {
+            // 3초(3000ms)마다 요구 알파벳 키 랜덤 변경
+            if (now - lastKeyChangeTime >= 3000) {
+                targetLetter = pickRandomLetter(targetLetter);
+                targetKeyBox.textContent = targetLetter;
+                lastKeyChangeTime = now;
+            }
+
+            const expectedCode = `Key${targetLetter}`;
+            const isHoldingTarget = !!keys[expectedCode];
+
+            if (isHoldingTarget) {
+                targetKeyBox.classList.add("holding");
+                // 20초 동안 100% 도달 -> 초당 5.0%씩 증가
+                waterGauge = Math.min(100, waterGauge + 5.0 * dt);
+
+                if (now - lastWaterEffect > 240) {
+                    spawnWaterParticles(me.x, me.y + 8, 3);
+                    playWaterTickSound();
+                    lastWaterEffect = now;
                 }
             } else {
-                // 평지 또는 약간 높은 평지 -> 밭 개간 진행
-                isDigging = true;
-                digProgress += 1.6;
+                targetKeyBox.classList.remove("holding");
+                // 키를 떼고 있으면 지속적으로 게이지 감소 (초당 7.5% 감소)
+                waterGauge = Math.max(0, waterGauge - 7.5 * dt);
+            }
 
-                if (now - lastDigEffect > 180) {
-                    spawnDigParticles(me.x, me.y);
-                    playDigSound();
-                    lastDigEffect = now;
-                }
+            const remainSec = Math.max(0, (3000 - (now - lastKeyChangeTime)) / 1000).toFixed(1);
+            waterBarFill.style.width = `${waterGauge}%`;
+            wateringSub.textContent = `${Math.floor(waterGauge)}% (${remainSec}초 후 키 변경 · 취소: ESC)`;
 
-                if (digProgress >= 100) {
-                    digProgress = 0;
-                    if (ws && ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({
-                            type: "till_soil",
-                            gx: gx,
-                            gy: gy
-                        }));
-                    }
+            // 게이지 100% 달성 시 물주기 완료 처리
+            if (waterGauge >= 100) {
+                const completedKey = wateringTileKey;
+                stopWateringMinigame();
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: "water_soil",
+                        key: completedKey
+                    }));
                 }
             }
         } else {
-            digProgress = 0;
+            // ------------------------------------------
+            // 일반 이동 및 Shift 밭 개간 로직
+            // ------------------------------------------
+            const shiftPressed = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
 
-            if (keys["ArrowDown"] || keys["KeyS"]) { dy += 1; me.dir = 0; }
-            if (keys["ArrowUp"] || keys["KeyW"]) { dy -= 1; me.dir = 1; }
-            if (keys["ArrowLeft"] || keys["KeyA"]) { dx -= 1; me.dir = 2; }
-            if (keys["ArrowRight"] || keys["KeyD"]) { dx += 1; me.dir = 3; }
+            if (shiftPressed) {
+                if (!terrainInfo.canFarm) {
+                    digProgress = 0;
+                    if (now - lastWarnTime > 1200) {
+                        spawnNotice(me.x, me.y, `${terrainInfo.name}에는 밭을 만들 수 없습니다!`);
+                        playErrorSound();
+                        lastWarnTime = now;
+                    }
+                } else if (farmlands[tileKey]) {
+                    digProgress = 0;
+                    if (now - lastWarnTime > 1200) {
+                        spawnNotice(me.x, me.y, "이미 밭으로 개간된 곳입니다!", "#ffeaa7");
+                        lastWarnTime = now;
+                    }
+                } else {
+                    isDigging = true;
+                    digProgress += 1.6;
 
-            isMoving = (dx !== 0 || dy !== 0);
+                    if (now - lastDigEffect > 180) {
+                        spawnDigParticles(me.x, me.y);
+                        playDigSound();
+                        lastDigEffect = now;
+                    }
 
-            if (isMoving) {
-                const speed = 3.4;
-                const length = Math.hypot(dx, dy);
-                me.x += (dx / length) * speed;
-                me.y += (dy / length) * speed;
+                    if (digProgress >= 100) {
+                        digProgress = 0;
+                        if (ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send(JSON.stringify({
+                                type: "till_soil",
+                                gx: gx,
+                                gy: gy
+                            }));
+                        }
+                    }
+                }
+            } else {
+                digProgress = 0;
 
-                // 확장된 월드(1600x1200) 경계 제한
-                me.x = Math.max(25, Math.min(WORLD_WIDTH - 25, me.x));
-                me.y = Math.max(30, Math.min(WORLD_HEIGHT - 25, me.y));
+                if (keys["ArrowDown"] || keys["KeyS"]) { dy += 1; me.dir = 0; }
+                if (keys["ArrowUp"] || keys["KeyW"]) { dy -= 1; me.dir = 1; }
+                if (keys["ArrowLeft"] || keys["KeyA"]) { dx -= 1; me.dir = 2; }
+                if (keys["ArrowRight"] || keys["KeyD"]) { dx += 1; me.dir = 3; }
+
+                isMoving = (dx !== 0 || dy !== 0);
+
+                if (isMoving) {
+                    const speed = 3.4;
+                    const length = Math.hypot(dx, dy);
+                    me.x += (dx / length) * speed;
+                    me.y += (dy / length) * speed;
+
+                    me.x = Math.max(25, Math.min(WORLD_WIDTH - 25, me.x));
+                    me.y = Math.max(30, Math.min(WORLD_HEIGHT - 25, me.y));
+                }
             }
         }
 
         me.digging = isDigging;
+        me.watering = isWateringMode;
 
-        // 카메라 스크롤 업데이트 (내 캐릭터를 화면 중앙에 유지하되 맵 끝에서 고정)
+        // 카메라 스크롤 업데이트
         camera.x = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, me.x - canvas.width / 2));
         camera.y = Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, me.y - canvas.height / 2));
 
-        if ((isMoving || isDigging || me.moving !== isMoving || me.lastDigging !== isDigging) && now - lastSent > 33) {
+        if ((isMoving || isDigging || isWateringMode ||
+             me.moving !== isMoving || me.lastDigging !== isDigging || me.lastWatering !== isWateringMode) &&
+            now - lastSent > 33) {
             me.moving = isMoving;
             me.lastDigging = isDigging;
+            me.lastWatering = isWateringMode;
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "move",
@@ -880,7 +1174,8 @@
                     y: me.y,
                     dir: me.dir,
                     moving: me.moving,
-                    digging: me.digging
+                    digging: me.digging,
+                    watering: me.watering
                 }));
             }
             lastSent = now;
@@ -888,10 +1183,9 @@
     }
 
     // ==========================================
-    // 7. 지형, 밭 타일, 미니맵, 플레이어 렌더링
+    // 7. 지형, 황갈색 밭, 씨앗(#ffcc99), 물 준 밭 렌더링
     // ==========================================
     function drawWorldAndFarmlands() {
-        // 화면에 보이는 타일 범위만 계산하여 최적화 렌더링
         const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
         const endCol = Math.min(COLS - 1, Math.ceil((camera.x + canvas.width) / TILE_SIZE));
         const startRow = Math.max(0, Math.floor(camera.y / TILE_SIZE));
@@ -902,21 +1196,49 @@
                 const px = gx * TILE_SIZE;
                 const py = gy * TILE_SIZE;
                 const key = `${gx},${gy}`;
+                const farm = farmlands[key];
 
-                if (farmlands[key]) {
-                    // 개간된 밭 렌더링: 갈색 베이스 + 연한 갈색 고랑 라인
-                    ctx.fillStyle = "#795548"; // 갈색 베이스
-                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                if (farm) {
+                    if (farm.watered) {
+                        // 물을 준 밭: 명도가 낮아지고 색감이 진해진 촉촉한 짙은 황갈색
+                        ctx.fillStyle = "#5c3811";
+                        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
-                    // 밭 테두리
-                    ctx.strokeStyle = "#5d4037";
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+                        ctx.strokeStyle = "#3d2308";
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
-                    // 연한 갈색 가로 고랑 라인 4줄
-                    ctx.fillStyle = "#a1887f";
-                    for (let rowLine = 6; rowLine < TILE_SIZE; rowLine += 9) {
-                        ctx.fillRect(px + 4, py + rowLine, TILE_SIZE - 8, 3);
+                        // 진한 황금빛 갈색 고랑 라인
+                        ctx.fillStyle = "#a66d1e";
+                        for (let rowLine = 6; rowLine < TILE_SIZE; rowLine += 9) {
+                            ctx.fillRect(px + 4, py + rowLine, TILE_SIZE - 8, 3);
+                        }
+                    } else {
+                        // 일반 밭: 노란빛이 도는 따뜻한 황갈색 베이스
+                        ctx.fillStyle = "#8a5a24";
+                        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+                        ctx.strokeStyle = "#694116";
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+
+                        // 노란빛이 도는 밝은 갈색 고랑 라인
+                        ctx.fillStyle = "#c68b38";
+                        for (let rowLine = 6; rowLine < TILE_SIZE; rowLine += 9) {
+                            ctx.fillRect(px + 4, py + rowLine, TILE_SIZE - 8, 3);
+                        }
+                    }
+
+                    // 씨앗이 심어져 있을 경우 밭 정중앙에 #ffcc99 색상의 4x4 둥근 씨앗 그리기
+                    if (farm.has_seed) {
+                        const centerX = px + TILE_SIZE / 2;
+                        const centerY = py + TILE_SIZE / 2;
+
+                        ctx.fillStyle = "#ffcc99";
+                        ctx.beginPath();
+                        // 지름 4x4 (반지름 2) 원형 씨앗
+                        ctx.arc(centerX, centerY, 2, 0, Math.PI * 2);
+                        ctx.fill();
                     }
                 } else {
                     // 펄린 노이즈 높이별 지형 타일
@@ -924,7 +1246,7 @@
                     ctx.fillStyle = TERRAIN_TYPES[level].color;
                     ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
-                    // 높이가 달라지는 경계면에 은은한 입체감 음영 추가
+                    // 높이가 달라지는 경계면에 은은한 입체감 음영
                     if (gy > 0 && terrainGrid[gy - 1][gx] > level) {
                         ctx.fillStyle = "rgba(0, 0, 0, 0.12)";
                         ctx.fillRect(px, py, TILE_SIZE, 4);
@@ -933,7 +1255,7 @@
             }
         }
 
-        // 밭이 아닌 곳의 풀잎/꽃 장식 그리기
+        // 풀잎/꽃 장식
         for (const item of mapDetails) {
             if (item.x < camera.x - 20 || item.x > camera.x + canvas.width + 20 ||
                 item.y < camera.y - 20 || item.y > camera.y + canvas.height + 20) {
@@ -946,12 +1268,33 @@
                 ctx.fillRect(item.x, item.y, 4, 8);
                 ctx.fillRect(item.x + 5, item.y + 3, 4, 6);
             } else if (item.level <= 1) {
-                // 꽃은 평지와 약간 높은 평지에만 피어남
                 ctx.fillStyle = "#fff200";
                 ctx.fillRect(item.x, item.y, 5, 5);
                 ctx.fillStyle = "#ffffff";
                 ctx.fillRect(item.x - 2, item.y, 2, 5);
                 ctx.fillRect(item.x + 5, item.y, 2, 5);
+            }
+        }
+
+        // 내 슬라임 발밑의 밭 상호작용 힌트 표시
+        if (myId && players[myId] && !isWateringMode) {
+            const me = players[myId];
+            const gx = Math.floor(me.x / TILE_SIZE);
+            const gy = Math.floor((me.y + 10) / TILE_SIZE);
+            const farm = farmlands[`${gx},${gy}`];
+
+            if (farm && !farm.watered) {
+                const hintText = !farm.has_seed ? "[Space] 씨앗 심기" : "[Space] 물주기";
+                const hx = gx * TILE_SIZE + TILE_SIZE / 2;
+                const hy = gy * TILE_SIZE - 6;
+
+                ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
+                ctx.textAlign = "center";
+                const w = ctx.measureText(hintText).width + 10;
+                ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+                ctx.fillRect(hx - w / 2, hy - 12, w, 16);
+                ctx.fillStyle = !farm.has_seed ? "#ffcc99" : "#74b9ff";
+                ctx.fillText(hintText, hx, hy);
             }
         }
     }
@@ -984,7 +1327,6 @@
             let offsetY = 0;
 
             if (p.digging) {
-                // 땅 파기 중: 찌그러진 프레임(4번) + 미세 진동
                 frameIndex = 4;
                 const shakeX = Math.sin(now / 30) * 2.5;
                 ctx.drawImage(
@@ -993,7 +1335,6 @@
                     p.x - drawW / 2 + shakeX, p.y - drawH / 2 + 4, drawW, drawH
                 );
 
-                // 개간 대상 타일 테두리 하이라이트 (본인 화면)
                 if (p.id === myId) {
                     const gx = Math.floor(p.x / TILE_SIZE);
                     const gy = Math.floor((p.y + 10) / TILE_SIZE);
@@ -1001,19 +1342,24 @@
                     ctx.lineWidth = 2;
                     ctx.strokeRect(gx * TILE_SIZE + 2, gy * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 
-                    // 진행 게이지 바
                     const barW = 44;
                     const barH = 6;
                     ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
                     ctx.fillRect(p.x - barW / 2, p.y + baseH * 0.45, barW, barH);
-                    ctx.fillStyle = "#e17055";
+                    ctx.fillStyle = "#c68b38";
                     ctx.fillRect(p.x - barW / 2, p.y + baseH * 0.45, barW * (digProgress / 100), barH);
                 } else if (Math.random() < 0.25) {
                     spawnDigParticles(p.x, p.y);
                 }
             } else {
-                // 일반 이동 (바라보는 방향 유지하며 스쿼시)
-                if (p.moving) {
+                if (p.watering) {
+                    // 물주기 집중 중일 때는 살짝 위아래로 흔들리는 모션
+                    drawW = baseW * (1 + Math.sin(now / 100) * 0.06);
+                    drawH = baseH * (1 - Math.sin(now / 100) * 0.06);
+                    if (p.id !== myId && Math.random() < 0.15) {
+                        spawnWaterParticles(p.x, p.y + 8, 2);
+                    }
+                } else if (p.moving) {
                     if (animStep === 1) {
                         drawW = baseW * 1.16;
                         drawH = baseH * 0.82;
@@ -1084,7 +1430,6 @@
         }
     }
 
-    // 우측 하단 미니맵 렌더링 (4배 커진 맵에서 전체 지형 및 플레이어/밭 위치 파악용)
     function drawMinimap() {
         if (!myId || terrainGrid.length === 0) return;
         const mapW = 140;
@@ -1098,13 +1443,13 @@
         ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
         ctx.fillRect(mx - 3, my - 3, mapW + 6, mapH + 6);
 
-        // 미니맵 타일 그리기
         const cellW = mapW / COLS;
         const cellH = mapH / ROWS;
         for (let gy = 0; gy < ROWS; gy++) {
             for (let gx = 0; gx < COLS; gx++) {
-                if (farmlands[`${gx},${gy}`]) {
-                    ctx.fillStyle = "#8d6e63";
+                const farm = farmlands[`${gx},${gy}`];
+                if (farm) {
+                    ctx.fillStyle = farm.watered ? "#5c3811" : "#8a5a24";
                 } else {
                     ctx.fillStyle = TERRAIN_TYPES[terrainGrid[gy][gx]].color;
                 }
@@ -1112,7 +1457,6 @@
             }
         }
 
-        // 플레이어 점 표시
         for (const id in players) {
             const p = players[id];
             ctx.fillStyle = (id === myId) ? "#fff200" : "#ffffff";
@@ -1121,19 +1465,20 @@
             ctx.fill();
         }
 
-        // 현재 카메라 뷰포트 영역 사각형
         ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
         ctx.lineWidth = 1;
         ctx.strokeRect(mx + camera.x * scaleX, my + camera.y * scaleY, canvas.width * scaleX, canvas.height * scaleY);
         ctx.restore();
     }
 
-    function gameLoop() {
-        update();
+    function gameLoop(now) {
+        const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        update(dt);
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // 카메라 스크롤 변환 적용 (월드 좌표계 렌더링)
         ctx.save();
         ctx.translate(-camera.x, -camera.y);
         drawWorldAndFarmlands();
@@ -1141,13 +1486,12 @@
         drawPlayers();
         ctx.restore();
 
-        // 고정 UI (미니맵) 렌더링
         drawMinimap();
 
         requestAnimationFrame(gameLoop);
     }
 
-    gameLoop();
+    requestAnimationFrame(gameLoop);
 </script>
 </body>
 </html>
