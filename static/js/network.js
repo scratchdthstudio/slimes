@@ -13,7 +13,7 @@ export function joinGame() {
     initAudio();
     const name = nicknameInput.value.trim() || "슬라임";
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    state.ws = new WebSocket(`${protocol}//${window.location.host}/state.ws`);
+    state.ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
 
     state.ws.onopen = () => {
         state.ws.send(JSON.stringify({ type: "join", name: name }));
