@@ -1,0 +1,459 @@
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+    body {
+        background-color: #1e272e;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        overflow: hidden;
+    }
+    #game-container {
+        position: relative;
+        width: 800px;
+        height: 600px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    canvas {
+        display: block;
+        background-color: #78b159;
+        image-rendering: pixelated;
+    }
+
+    /* 입장 닉네임 모달 */
+    #login-overlay {
+        position: absolute;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.75);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        color: white;
+    }
+    #login-box {
+        background: #2f3640;
+        padding: 30px;
+        border-radius: 12px;
+        text-align: center;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    }
+    #login-box h2 { margin-bottom: 15px; color: #a3cb38; }
+    #nickname-input {
+        padding: 10px;
+        font-size: 16px;
+        border: none;
+        border-radius: 6px;
+        width: 220px;
+        margin-bottom: 15px;
+        text-align: center;
+    }
+    #join-btn {
+        padding: 10px 24px;
+        font-size: 16px;
+        background: #4cd137;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    #join-btn:hover { background: #44bd32; }
+
+    /* 상단 중앙 시계 & 날씨(햇빛) HUD */
+    #time-hud {
+        position: absolute;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(25, 34, 43, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        padding: 6px 16px;
+        border-radius: 20px;
+        color: white;
+        font-size: 13px;
+        font-weight: bold;
+        z-index: 12;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+        white-space: nowrap;
+    }
+    #day-text { color: #ffeaa7; }
+    #clock-text { color: #ffffff; }
+    #sun-icon { font-size: 15px; }
+
+    /* 물주기 / 벌목 공통 액션 미니게임 모달 */
+    .action-modal {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -138%);
+        background: rgba(25, 34, 43, 0.93);
+        border: 2px solid #3498db;
+        border-radius: 12px;
+        padding: 12px 18px;
+        width: 245px;
+        text-align: center;
+        color: white;
+        z-index: 15;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+        display: none;
+    }
+    #chopping-modal { border-color: #e67e22; }
+    .modal-title { font-size: 13px; font-weight: bold; margin-bottom: 8px; }
+    #watering-title { color: #74b9ff; }
+    #chopping-title { color: #fab1a0; }
+
+    .key-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 48px;
+        height: 44px;
+        padding: 0 12px;
+        background: #0984e3;
+        border: 3px solid #dfe6e9;
+        border-radius: 10px;
+        font-size: 20px;
+        font-weight: bold;
+        color: #ffffff;
+        margin-bottom: 8px;
+        box-shadow: 0 4px 0 #2d3436;
+        transition: transform 0.06s, background 0.08s;
+    }
+    .key-badge.holding {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #2d3436;
+        background: #00cec9;
+        border-color: #ffeaa7;
+    }
+    #chop-key-box { background: #d35400; font-size: 16px; }
+    #chop-key-box.hit {
+        transform: scale(0.92) translateY(3px);
+        background: #e17055;
+        border-color: #ffeaa7;
+    }
+    .bar-bg {
+        width: 100%;
+        height: 12px;
+        background: #2d3436;
+        border-radius: 6px;
+        overflow: hidden;
+        border: 1px solid #636e72;
+        margin-bottom: 5px;
+    }
+    #water-bar-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #0984e3, #00cec9);
+        transition: width 0.05s linear;
+    }
+    #chop-bar-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #e67e22, #f1c40f);
+        transition: width 0.06s ease-out;
+    }
+    .modal-sub { font-size: 11px; color: #b2bec3; }
+
+    /* 제작(설계도) 탭 모달 */
+    #craft-modal {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 390px;
+        background: rgba(28, 37, 46, 0.96);
+        border: 2px solid #d4a373;
+        border-radius: 14px;
+        padding: 18px;
+        color: white;
+        z-index: 22;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+        display: none;
+    }
+    .craft-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(255,255,255,0.15);
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+    }
+    .craft-header h3 { color: #ffeaa7; font-size: 16px; }
+    #close-craft-btn {
+        background: #e17055;
+        border: none;
+        color: white;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    .bp-card {
+        background: rgba(47, 54, 64, 0.95);
+        border: 1px solid #636e72;
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .bp-title-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .bp-name { font-size: 15px; font-weight: bold; color: #74b9ff; }
+    .bp-size {
+        font-size: 11px;
+        background: #0984e3;
+        padding: 2px 8px;
+        border-radius: 10px;
+    }
+    .bp-desc { font-size: 12px; color: #dcdde1; line-height: 1.5; }
+    .bp-recipe-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 34px);
+        gap: 3px;
+        justify-content: center;
+        background: rgba(0,0,0,0.35);
+        padding: 8px;
+        border-radius: 8px;
+        margin: 4px 0;
+    }
+    .bp-cell {
+        width: 34px;
+        height: 34px;
+        border: 1px dashed rgba(116, 185, 255, 0.6);
+        border-radius: 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 9px;
+        color: #ffeaa7;
+        background: rgba(9, 132, 227, 0.15);
+    }
+    .bp-cell.empty {
+        border-color: rgba(255,255,255,0.12);
+        background: transparent;
+        color: #636e72;
+    }
+    #select-shop-bp-btn {
+        padding: 9px;
+        background: #00b894;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-weight: bold;
+        font-size: 13px;
+        cursor: pointer;
+    }
+    #select-shop-bp-btn:hover { background: #00a884; }
+
+    /* 상점 팝업 모달 (완공된 상점과 상호작용 시) */
+    #shop-modal {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 340px;
+        background: rgba(28, 37, 46, 0.96);
+        border: 2px solid #00cec9;
+        border-radius: 14px;
+        padding: 18px;
+        color: white;
+        z-index: 22;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+        display: none;
+        text-align: center;
+    }
+    #shop-modal h3 { color: #81ecec; margin-bottom: 8px; }
+    #shop-modal p { font-size: 12px; color: #dfe6e9; margin-bottom: 14px; line-height: 1.5; }
+    #close-shop-btn {
+        padding: 7px 18px;
+        background: #0984e3;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+
+    /* 인벤토리 (핫바 핸드) UI */
+    #inventory-bar {
+        position: absolute;
+        bottom: 62px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 8px;
+        background: rgba(25, 34, 43, 0.85);
+        padding: 7px 10px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        z-index: 12;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    .inv-slot {
+        position: relative;
+        width: 50px;
+        height: 50px;
+        background: rgba(47, 54, 64, 0.9);
+        border: 2px solid #576574;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        user-select: none;
+        transition: transform 0.08s, border-color 0.1s;
+    }
+    .inv-slot:hover { border-color: #a4b0be; }
+    .inv-slot.selected {
+        border-color: #a3cb38;
+        background: rgba(163, 203, 56, 0.22);
+        transform: translateY(-2px);
+        box-shadow: 0 0 10px rgba(163, 203, 56, 0.45);
+    }
+    .slot-num {
+        position: absolute;
+        top: 2px;
+        left: 5px;
+        font-size: 10px;
+        color: #dcdde1;
+        font-weight: bold;
+    }
+    .slot-count {
+        position: absolute;
+        bottom: 2px;
+        right: 5px;
+        font-size: 11px;
+        color: #ffeaa7;
+        font-weight: bold;
+        text-shadow: 1px 1px 0 #000;
+    }
+    .slot-label {
+        font-size: 9px;
+        color: #f5f6fa;
+        margin-top: 2px;
+    }
+
+    /* 상단 유튜브 주크박스 UI */
+    #youtube-panel {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: rgba(30, 39, 46, 0.85);
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 245px;
+        color: white;
+    }
+    #yt-controls { display: flex; gap: 4px; }
+    #yt-url-input {
+        flex: 1;
+        padding: 5px 8px;
+        border-radius: 4px;
+        border: none;
+        font-size: 12px;
+        outline: none;
+    }
+    #yt-play-btn, #yt-stop-btn {
+        padding: 5px 8px;
+        border: none;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: bold;
+        cursor: pointer;
+        color: white;
+    }
+    #yt-play-btn { background: #e84118; }
+    #yt-play-btn:hover { background: #c23616; }
+    #yt-stop-btn { background: #718093; }
+    #yt-stop-btn:hover { background: #576574; }
+    #yt-status {
+        font-size: 11px;
+        color: #dcdde1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #yt-player-wrapper {
+        width: 100%;
+        height: 120px;
+        border-radius: 4px;
+        overflow: hidden;
+        display: none;
+        background: #000;
+    }
+
+    /* 상단 좌측 사운드 토글 및 조작 안내 */
+    #top-left-ui {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        z-index: 10;
+    }
+    #sound-toggle {
+        background: rgba(30, 39, 46, 0.85);
+        color: white;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        cursor: pointer;
+        width: fit-content;
+    }
+    #controls-guide {
+        background: rgba(0, 0, 0, 0.65);
+        color: #f5f6fa;
+        padding: 7px 10px;
+        border-radius: 6px;
+        font-size: 11px;
+        line-height: 1.55;
+    }
+    #terrain-badge {
+        color: #a3cb38;
+        font-weight: bold;
+    }
+
+    /* 하단 채팅창 */
+    #chat-bar {
+        position: absolute;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 440px;
+        display: flex;
+        gap: 8px;
+        z-index: 10;
+    }
+    #chat-input {
+        flex: 1;
+        padding: 9px 14px;
+        border-radius: 20px;
+        border: 2px solid rgba(255,255,255,0.6);
+        background: rgba(0, 0, 0, 0.65);
+        color: white;
+        font-size: 13px;
+        outline: none;
+    }
+    #chat-input::placeholder { color: #ccc; }
+    #chat-input:focus { border-color: #a3cb38; background: rgba(0, 0, 0, 0.85); }
