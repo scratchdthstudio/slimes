@@ -142,10 +142,14 @@ async def check_blueprint_completion(bp_id: str):
 async def world_time_loop():
     tick = 0
     growth_elapsed = 0.0
+    last_loop_time = time.monotonic()
     while True:
         await asyncio.sleep(TICK_SECONDS)
         try:
             now = time.time()
+            monotonic_now = time.monotonic()
+            elapsed = monotonic_now - last_loop_time
+            last_loop_time = monotonic_now
 
             # 1. 제작 중인 설계도 게이지 완료 체크
             completed_bps = []
@@ -177,9 +181,9 @@ async def world_time_loop():
                 game_time["hour"] -= 24.0
                 game_time["day"] += 1
 
-            # 낮 동안만 성장 시간을 누적해 24초마다 성장 판정을 한다.
+            # 실제 경과 시간으로 낮에만 누적해 24초마다 성장 판정을 한다.
             if 5.0 <= game_time["hour"] < 20.0:
-                growth_elapsed += TICK_SECONDS
+                growth_elapsed += elapsed
                 if growth_elapsed >= GROWTH_INTERVAL_SECONDS:
                     growth_elapsed -= GROWTH_INTERVAL_SECONDS
                     process_growth_tick()
