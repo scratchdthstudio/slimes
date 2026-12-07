@@ -2,7 +2,7 @@
 import { handleDropItem, handleEatBerry, handlePickupItems, handleSpaceInteraction } from "./actions.js";
 import { chatInput, craftModal, loginOverlay, shopModal, ytPlayBtn, ytUrlInput } from "./dom.js";
 import { selectInventorySlot } from "./inventory.js";
-import { stopChoppingMinigame, stopWateringMinigame } from "./minigames.js";
+import { stopChoppingMinigame, stopMiningMinigame, stopWateringMinigame } from "./minigames.js";
 import { keys, state } from "./state.js";
 
 export function initInput() {
@@ -36,6 +36,7 @@ export function initInput() {
         if (e.code === "Escape") {
             if (state.isWateringMode) stopWateringMinigame();
             if (state.isChoppingMode) stopChoppingMinigame();
+            if (state.isMiningMode) stopMiningMinigame();
             if (craftModal.style.display === "block") craftModal.style.display = "none";
             if (shopModal.style.display === "block") shopModal.style.display = "none";
             if (state.placingBlueprintType) state.placingBlueprintType = null;
@@ -47,10 +48,10 @@ export function initInput() {
             return;
         }
 
-        if (state.hunger <= 0) return;
+        if (state.hunger <= 0 && e.code !== "KeyE" && !(state.isMiningMode && e.code === "Space")) return;
 
-        if (!state.isWateringMode && !state.isChoppingMode && loginOverlay.style.display === "none") {
-            if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6"].includes(e.code)) {
+        if (!state.isWateringMode && !state.isChoppingMode && !state.isMiningMode && loginOverlay.style.display === "none") {
+            if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7"].includes(e.code)) {
                 const idx = parseInt(e.code.replace("Digit", ""), 10) - 1;
                 selectInventorySlot(idx);
                 return;

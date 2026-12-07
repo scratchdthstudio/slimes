@@ -21,5 +21,12 @@ export const SHOP_REQUIREMENTS = [
     { dx: 1, dy: 1, item: "berry", count: 4  }
 ];
 
+export const MINE_REQUIREMENTS = [
+    { dx: 0, dy: 0, item: "berry", count: 4 },
+    { dx: 1, dy: 0, item: "berry", count: 4 },
+    { dx: 0, dy: 1, item: "log",   count: 30 },
+    { dx: 1, dy: 1, item: "log",   count: 30 }
+];
+
 export const CROP_STAGE_NAMES = ["빈 밭", "씨앗", "새싹", "작은 덤불", "빨간 열매 덤불"];
 export const TREE_STAGE_NAMES = ["", "나무 묘목", "중간 나무", "대형 나무"];

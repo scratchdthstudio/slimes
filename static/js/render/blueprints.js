@@ -1,5 +1,5 @@
 // 설계도 / 배치 미리보기 / 제작 게이지 렌더링
-import { COLS, ROWS, SHOP_REQUIREMENTS, TILE_SIZE } from "../config.js";
+import { COLS, MINE_REQUIREMENTS, ROWS, SHOP_REQUIREMENTS, TILE_SIZE } from "../config.js";
 import { ctx } from "../dom.js";
 import { state } from "../state.js";
 import { getBlueprintAt, getStructureAt } from "../world.js";
@@ -42,10 +42,12 @@ export function drawBlueprintsAndPreview(now) {
             ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
             ctx.textAlign = "center";
             ctx.fillStyle = "#ffffff";
-            ctx.fillText(`🔨 상점 건설 중... ${Math.floor(ratio * 100)}%`, px + pw / 2, by - 6);
-        } else if (bp.type === "shop") {
+            const buildingName = bp.type === "mine" ? "광산" : "상점";
+            ctx.fillText(`🔨 ${buildingName} 건설 중... ${Math.floor(ratio * 100)}%`, px + pw / 2, by - 6);
+        } else if (bp.type === "shop" || bp.type === "mine") {
             // 각 칸별 요구 재료 가이드 표시
-            for (const req of SHOP_REQUIREMENTS) {
+            const requirements = bp.type === "shop" ? SHOP_REQUIREMENTS : MINE_REQUIREMENTS;
+            for (const req of requirements) {
                 const tx = bp.gx + req.dx;
                 const ty = bp.gy + req.dy;
                 const cx = tx * TILE_SIZE + TILE_SIZE / 2;
@@ -70,12 +72,13 @@ export function drawBlueprintsAndPreview(now) {
         ctx.restore();
     }
 
-    // 2. 설계도 배치 모드 미리보기 (내 슬라임 위치 기준 3x3)
+    // 2. 설계도 배치 모드 미리보기
     if (state.placingBlueprintType && state.myId && state.players[state.myId]) {
         const me = state.players[state.myId];
         const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
         const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
-        const w = 3, h = 3;
+        const w = state.placingBlueprintType === "mine" ? 2 : 3;
+        const h = w;
 
         let valid = true;
         for (let dy = 0; dy < h; dy++) {
@@ -102,7 +105,8 @@ export function drawBlueprintsAndPreview(now) {
         ctx.font = "bold 12px 'Malgun Gothic', sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(valid ? "[Space] 상점 설계도 설치" : "설치 불가 구역", px + (w * TILE_SIZE) / 2, py - 6);
+        const bpName = state.placingBlueprintType === "mine" ? "광산" : "상점";
+        ctx.fillText(valid ? `[Space] ${bpName} 설계도 설치` : "설치 불가 구역", px + (w * TILE_SIZE) / 2, py - 6);
         ctx.restore();
     }
 }

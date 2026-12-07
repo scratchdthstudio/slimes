@@ -68,6 +68,9 @@ export function joinGame() {
             if (state.myId && state.players[state.myId]) {
                 spawnNotice(state.players[state.myId].x, state.players[state.myId].y, `🌅 Day ${state.gameDay} 아침! 배고픔 ${state.hunger}/5`, "#ffeaa7");
             }
+        } else if (data.type === "growth_tick") {
+            state.farmlands = data.farmlands || {};
+            state.trees = data.trees || {};
         } else if (data.type === "player_joined") {
             state.players[data.player.id] = data.player;
             if (data.player.id !== state.myId) playJoinSound();
@@ -135,6 +138,12 @@ export function joinGame() {
                     spawnNotice(state.players[state.myId].x, state.players[state.myId].y, msg, "#ffeaa7");
                 }
             }
+        } else if (data.type === "stone_mined") {
+            if (data.miner_id === state.myId && state.players[state.myId]) {
+                const added = addInventoryItem("stone", data.amount);
+                state.players[state.myId].held_item = getHeldItem();
+                spawnNotice(state.players[state.myId].x, state.players[state.myId].y, `🪨 돌 ${added}개 획득!`, "#dfe6e9");
+            }
         } else if (data.type === "drops_updated") {
             if (Object.keys(data.drops).length === 0) {
                 delete state.droppedItems[data.key];
@@ -145,7 +154,7 @@ export function joinGame() {
             delete state.droppedItems[data.key];
             if (data.picker_id === state.myId && state.players[state.myId]) {
                 const gainedTexts = [];
-                const nameMap = { seed: "씨앗", sapling: "묘목", log: "원목", berry: "열매" };
+                const nameMap = { seed: "씨앗", sapling: "묘목", log: "원목", berry: "열매", stone: "돌" };
                 for (const [itemId, count] of Object.entries(data.items)) {
                     const added = addInventoryItem(itemId, count);
                     gainedTexts.push(`${nameMap[itemId] || itemId} ${added}개`);
@@ -178,7 +187,8 @@ export function joinGame() {
             state.droppedItems = data.dropped_items || {};
             playTillCompleteSound();
             if (state.myId && state.players[state.myId]) {
-                spawnNotice(state.players[state.myId].x, state.players[state.myId].y, "🔨 모든 재료 투입 완료! 상점 건설 중...", "#74b9ff");
+                const bpName = data.blueprint.type === "mine" ? "광산" : "상점";
+                spawnNotice(state.players[state.myId].x, state.players[state.myId].y, `🔨 모든 재료 투입 완료! ${bpName} 건설 중...`, "#74b9ff");
             }
         } else if (data.type === "structure_built") {
             delete state.blueprints[data.bp_id];
@@ -188,7 +198,8 @@ export function joinGame() {
             spawnWoodChipParticles(cx, cy, 32);
             playBuildCompleteSound();
             if (state.myId && state.players[state.myId]) {
-                spawnNotice(cx, cy, "🏪 상점 건축물이 완공되었습니다!", "#81ecec");
+                const structureName = data.structure.type === "mine" ? "광산" : "상점";
+                spawnNotice(cx, cy, `🏗️ ${structureName} 건축물이 완공되었습니다!`, "#81ecec");
             }
         } else if (data.type === "player_chat") {
             if (state.players[data.id]) {

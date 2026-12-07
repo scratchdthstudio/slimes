@@ -18,7 +18,7 @@ trees = {}
 dropped_items = {}
 # 완공된 건축물: {"gx,gy": {"gx": int, "gy": int, "type": "workbench" | "shop", "w": int, "h": int}}
 structures = {}
-# 배치된 설계도 & 제작 진행 상태: {"bp_id": {"id": str, "type": "shop", "gx": int, "gy": int, "w": 3, "h": 3, "crafting": bool, "craft_start": float, "craft_duration": float}}
+# 배치된 설계도와 제작 진행 상태
 blueprints = {}
 
 current_youtube_id = None
@@ -30,16 +30,23 @@ game_time = {
     "hour": 8.0
 }
 TICK_SECONDS = 0.25       # 월드 루프 주기(초)
-HOURS_PER_TICK = 0.25     # 한 틱마다 흐르는 게임 시간(시)
+HOURS_PER_TICK = 0.025    # 한 틱마다 흐르는 게임 시간(시), 하루 약 4분
 TIME_SYNC_EVERY = 8       # 몇 틱마다 시간 동기화를 보낼지
+GROWTH_INTERVAL_SECONDS = 24
 
-# 상점 설계도 요구 조건 (설계도 기준 상대 좌표 dx, dy)
+# 설계도 요구 조건 (설계도 기준 상대 좌표 dx, dy)
 SHOP_REQUIREMENTS = [
     {"dx": 0, "dy": 0, "item": "log",   "count": 10},
     {"dx": 2, "dy": 0, "item": "log",   "count": 10},
     {"dx": 0, "dy": 2, "item": "log",   "count": 10},
     {"dx": 2, "dy": 2, "item": "log",   "count": 10},
     {"dx": 1, "dy": 1, "item": "berry", "count": 4},
+]
+MINE_REQUIREMENTS = [
+    {"dx": 0, "dy": 0, "item": "berry", "count": 4},
+    {"dx": 1, "dy": 0, "item": "berry", "count": 4},
+    {"dx": 0, "dy": 1, "item": "log",   "count": 30},
+    {"dx": 1, "dy": 1, "item": "log",   "count": 30},
 ]
 
 
@@ -53,8 +60,8 @@ async def broadcast(message: dict):
             pass
 
 
-def process_daily_growth():
-    """매일 아침 06:00에 밭 작물과 나무 성장 판정"""
+def process_growth_tick():
+    """낮 시간대의 성장 판정"""
     grew_any = False
 
     # 1. 밭 작물 성장 판정 (물이 주어져 있어야 성장)
@@ -67,7 +74,7 @@ def process_daily_growth():
                 grew_any = True
             else:
                 tile["grow_chance"] = min(100, chance + 10)
-        # 하루가 지나면 물은 마름
+        # 성장 판정 후 물은 마름
         tile["watered"] = False
 
     # 2. 나무 성장 판정 (묘목 1 -> 중간 2 -> 대형 3)
@@ -103,39 +110,38 @@ async def check_blueprint_completion(bp_id: str):
     if not bp or bp["crafting"]:
         return
 
-    if bp["type"] == "shop":
-        for req in SHOP_REQUIREMENTS:
-            tx = bp["gx"] + req["dx"]
-            ty = bp["gy"] + req["dy"]
-            tkey = f"{tx},{ty}"
-            tile_drops = dropped_items.get(tkey, {})
-            if tile_drops.get(req["item"], 0) < req["count"]:
-                return  # 아직 조건 미달
+    requirements = SHOP_REQUIREMENTS if bp["type"] == "shop" else MINE_REQUIREMENTS
+    for req in requirements:
+        tx = bp["gx"] + req["dx"]
+        ty = bp["gy"] + req["dy"]
+        tile_drops = dropped_items.get(f"{tx},{ty}", {})
+        if tile_drops.get(req["item"], 0) < req["count"]:
+            return
 
-        # 모든 재료가 충족됨 -> 해당 위치의 재료 차감
-        for req in SHOP_REQUIREMENTS:
-            tx = bp["gx"] + req["dx"]
-            ty = bp["gy"] + req["dy"]
-            tkey = f"{tx},{ty}"
-            dropped_items[tkey][req["item"]] -= req["count"]
-            if dropped_items[tkey][req["item"]] <= 0:
-                del dropped_items[tkey][req["item"]]
-            if not dropped_items[tkey]:
-                del dropped_items[tkey]
+    for req in requirements:
+        tx = bp["gx"] + req["dx"]
+        ty = bp["gy"] + req["dy"]
+        tkey = f"{tx},{ty}"
+        dropped_items[tkey][req["item"]] -= req["count"]
+        if dropped_items[tkey][req["item"]] <= 0:
+            del dropped_items[tkey][req["item"]]
+        if not dropped_items[tkey]:
+            del dropped_items[tkey]
 
-        bp["crafting"] = True
-        bp["craft_start"] = time.time()
-        bp["craft_duration"] = 5.0  # 5초간 제작 게이지 진행
+    bp["crafting"] = True
+    bp["craft_start"] = time.time()
+    bp["craft_duration"] = 5.0
 
-        await broadcast({
-            "type": "blueprint_crafting_started",
-            "blueprint": bp,
-            "dropped_items": dropped_items
-        })
+    await broadcast({
+        "type": "blueprint_crafting_started",
+        "blueprint": bp,
+        "dropped_items": dropped_items
+    })
 
 
 async def world_time_loop():
     tick = 0
+    growth_elapsed = 0.0
     while True:
         await asyncio.sleep(TICK_SECONDS)
         try:
@@ -171,9 +177,20 @@ async def world_time_loop():
                 game_time["hour"] -= 24.0
                 game_time["day"] += 1
 
-            # 3. 아침 06:00 통과 시 성장 판정, 아니면 주기적 시간 동기화
+            # 낮 동안만 성장 시간을 누적해 24초마다 성장 판정을 한다.
+            if 5.0 <= game_time["hour"] < 20.0:
+                growth_elapsed += TICK_SECONDS
+                if growth_elapsed >= GROWTH_INTERVAL_SECONDS:
+                    growth_elapsed -= GROWTH_INTERVAL_SECONDS
+                    process_growth_tick()
+                    await broadcast({
+                        "type": "growth_tick",
+                        "farmlands": farmlands,
+                        "trees": trees
+                    })
+
+            # 아침의 생존 상태 갱신과 주기적 시간 동기화
             if prev_hour < 6.0 <= game_time["hour"]:
-                process_daily_growth()
                 await broadcast({
                     "type": "new_day_growth",
                     "day": game_time["day"],
@@ -390,6 +407,21 @@ async def websocket_endpoint(websocket: WebSocket):
                         "saplings_gained": saplings_gained
                     })
 
+            elif msg_type == "mine_stone":
+                key = data.get("key")
+                structure = structures.get(key)
+                player = players.get(player_id)
+                if structure and structure["type"] == "mine" and player:
+                    gx = int(player["x"] // 40)
+                    gy = int((player["y"] + 10) // 40)
+                    if (structure["gx"] <= gx < structure["gx"] + structure["w"] and
+                            structure["gy"] <= gy < structure["gy"] + structure["h"]):
+                        await broadcast({
+                            "type": "stone_mined",
+                            "miner_id": player_id,
+                            "amount": 1
+                        })
+
             # 아이템 바닥에 버리기
             elif msg_type == "drop_item":
                 gx = int(data["gx"])
@@ -454,13 +486,15 @@ async def websocket_endpoint(websocket: WebSocket):
 
             # 설계도 배치
             elif msg_type == "place_blueprint":
-                bp_type = data.get("bp_type", "shop")
+                bp_type = data.get("bp_type")
+                if bp_type not in ("shop", "mine"):
+                    continue
                 gx = int(data["gx"])
                 gy = int(data["gy"])
-                w, h = (3, 3) if bp_type == "shop" else (1, 1)
+                w, h = (3, 3) if bp_type == "shop" else (2, 2)
 
                 # 범위 내 장애물/건축물/밭 중복 확인
-                can_place = True
+                can_place = gx >= 0 and gy >= 0 and gx + w <= 40 and gy + h <= 30
                 for dy in range(h):
                     for dx in range(w):
                         if is_tile_occupied(gx + dx, gy + dy):

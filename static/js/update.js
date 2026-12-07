@@ -4,7 +4,7 @@ import { COLS, CROP_STAGE_NAMES, ROWS, TERRAIN_TYPES, TILE_SIZE, TREE_STAGE_NAME
 import { canvas, chopBarFill, choppingSub, craftModal, shopModal, targetKeyBox, terrainBadge, waterBarFill, wateringSub } from "./dom.js";
 import { spawnDigParticles, spawnNotice, spawnWaterParticles } from "./effects.js";
 import { getHeldItem } from "./inventory.js";
-import { pickRandomLetter, stopChoppingMinigame, stopWateringMinigame } from "./minigames.js";
+import { pickRandomLetter, stopChoppingMinigame, stopWateringMinigame, updateMineGauge } from "./minigames.js";
 import { camera, keys, state } from "./state.js";
 import { getBlueprintAt, getStructureAt } from "./world.js";
 
@@ -33,7 +33,9 @@ export function update(dt) {
     const farm = state.farmlands[tileKey];
     const tree = state.trees[tileKey];
     if (struct) {
-        terrainBadge.textContent = struct.type === "workbench" ? "제작대 (Space: 설계도)" : "마을 상점";
+        terrainBadge.textContent = struct.type === "workbench"
+            ? "제작대 (Space: 설계도)"
+            : struct.type === "mine" ? "광산 (Space: 채굴)" : "마을 상점";
     } else if (tree) {
         const tName = TREE_STAGE_NAMES[tree.stage] || "나무";
         terrainBadge.textContent = tree.stage < 3
@@ -102,6 +104,8 @@ export function update(dt) {
         if (!state.trees[state.choppingTreeKey]) {
             stopChoppingMinigame();
         }
+    } else if (state.isMiningMode) {
+        updateMineGauge(dt);
     } else if (craftModal.style.display !== "block" && shopModal.style.display !== "block") {
         const shiftPressed = state.hunger > 0 && !!(keys["ShiftLeft"] || keys["ShiftRight"]);
 

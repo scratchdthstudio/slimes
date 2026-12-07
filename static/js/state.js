@@ -35,6 +35,12 @@ export const state = {
     choppingTreeKey: null,
     chopGauge: 0,
     chopStage: 2,
+    isMiningMode: false,
+    mineGauge: 0,
+    mineDirection: 1,
+    mineTargetStart: 0,
+    mineHits: 0,
+    miningStructureKey: null,
     lastSent: 0
 };
 

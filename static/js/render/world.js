@@ -84,7 +84,7 @@ export function drawWorldAndFarmlands() {
     }
 
     // 내 슬라임 발밑 상호작용 힌트 표시
-    if (state.myId && state.players[state.myId] && !state.isWateringMode && !state.isChoppingMode && !state.placingBlueprintType) {
+    if (state.myId && state.players[state.myId] && !state.isWateringMode && !state.isChoppingMode && !state.isMiningMode && !state.placingBlueprintType) {
         const me = state.players[state.myId];
         const held = getHeldItem();
         const gx = Math.floor(me.x / TILE_SIZE);
@@ -100,7 +100,9 @@ export function drawWorldAndFarmlands() {
         let hintColor = "#ffffff";
 
         if (struct) {
-            hintText = struct.type === "workbench" ? "[Space] 제작대(설계도 탭) 열기" : "[Space] 상점 열기";
+            hintText = struct.type === "workbench"
+                ? "[Space] 제작대(설계도 탭) 열기"
+                : struct.type === "mine" ? "[Space] 광산에서 돌 채굴" : "[Space] 상점 열기";
             hintColor = "#ffeaa7";
         } else if (!farm && !tree && (dropsHere.log || 0) >= 4) {
             hintText = "[Space] 제작대 만들기 (원목 4개 소모)";

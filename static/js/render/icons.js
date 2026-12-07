@@ -89,6 +89,25 @@ export function drawItemIcon(targetCtx, itemId, cx, cy, scale = 1.0, tintSlime =
 
         targetCtx.fillStyle = tintSlime ? "#f0f4c3" : "#ffdd59";
         targetCtx.fillRect(-2, -1.5, 2, 2);
+    } else if (itemId === "stone") {
+        targetCtx.fillStyle = tintSlime ? "#a4b0be" : "#636e72";
+        targetCtx.beginPath();
+        targetCtx.moveTo(-7, 4);
+        targetCtx.lineTo(-5, -4);
+        targetCtx.lineTo(1, -7);
+        targetCtx.lineTo(7, -3);
+        targetCtx.lineTo(6, 4);
+        targetCtx.lineTo(1, 7);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.fillStyle = tintSlime ? "#dfe6e9" : "#b2bec3";
+        targetCtx.beginPath();
+        targetCtx.moveTo(-5, -4);
+        targetCtx.lineTo(1, -7);
+        targetCtx.lineTo(4, -2);
+        targetCtx.lineTo(-1, 1);
+        targetCtx.closePath();
+        targetCtx.fill();
     } else if (itemId === "miniSlime" && slimeSprite.complete && slimeSprite.naturalWidth > 0) {
         const frameSize = slimeSprite.naturalWidth / 5;
         targetCtx.drawImage(slimeSprite, 0, 0, frameSize, slimeSprite.naturalHeight, -8, -8, 16, 16);

@@ -1,5 +1,5 @@
 // 제작대/상점 모달 및 시간 HUD
-import { buySaplingBtn, clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, goldCount, hungerPips, hungerValue, selectShopBpBtn, sellBerryBtn, sellLogBtn, shopBerryCount, shopGoldCount, shopLogCount, shopModal, splitButton, sunIcon } from "./dom.js";
+import { buyMineBlueprintBtn, buySaplingBtn, clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, goldCount, hungerPips, hungerValue, selectShopBpBtn, sellBerryBtn, sellLogBtn, sellStoneBtn, shopBerryCount, shopGoldCount, shopLogCount, shopModal, shopStoneCount, splitButton, sunIcon } from "./dom.js";
 import { spawnNotice } from "./effects.js";
 import { addInventoryItem, getAvailableCapacity, inventory, renderInventoryUI } from "./inventory.js";
 import { state } from "./state.js";
@@ -23,7 +23,9 @@ export function initModals() {
 
     sellBerryBtn.addEventListener("click", () => sellItem("berry", 1, 1));
     sellLogBtn.addEventListener("click", () => sellItem("log", 5, 1));
+    sellStoneBtn.addEventListener("click", () => sellItem("stone", 10, 1));
     buySaplingBtn.addEventListener("click", buySapling);
+    buyMineBlueprintBtn.addEventListener("click", buyMineBlueprint);
     splitButton.addEventListener("click", splitSlime);
     updateSurvivalHud();
     renderShopUi();
@@ -50,6 +52,19 @@ function buySapling() {
     state.gold -= 30;
     renderShopUi();
     updateSurvivalHud();
+}
+
+function buyMineBlueprint() {
+    if (state.hunger <= 0 || shopModal.style.display !== "block" || state.gold < 100) return;
+    state.gold -= 100;
+    state.placingBlueprintType = "mine";
+    shopModal.style.display = "none";
+    renderShopUi();
+    updateSurvivalHud();
+    if (state.myId && state.players[state.myId]) {
+        const me = state.players[state.myId];
+        spawnNotice(me.x, me.y, "⛏️ 광산 설계도를 구매했습니다! 원하는 위치에서 [Space]로 설치하세요. (취소: ESC)", "#74b9ff");
+    }
 }
 
 function splitSlime() {
@@ -87,12 +102,16 @@ export function updateSurvivalHud() {
 export function renderShopUi() {
     const berries = inventory.find(item => item.id === "berry").count;
     const logs = inventory.find(item => item.id === "log").count;
+    const stones = inventory.find(item => item.id === "stone").count;
     shopGoldCount.textContent = state.gold;
     shopBerryCount.textContent = berries;
     shopLogCount.textContent = logs;
+    shopStoneCount.textContent = stones;
     sellBerryBtn.disabled = state.hunger <= 0 || berries < 1;
     sellLogBtn.disabled = state.hunger <= 0 || logs < 1;
+    sellStoneBtn.disabled = state.hunger <= 0 || stones < 1;
     buySaplingBtn.disabled = state.hunger <= 0 || state.gold < 30 || getAvailableCapacity() < 1;
+    buyMineBlueprintBtn.disabled = state.hunger <= 0 || state.gold < 100;
 }
 
 export function updateTimeHud() {

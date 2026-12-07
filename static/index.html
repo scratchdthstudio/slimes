@@ -21,7 +21,7 @@
     <div id="top-left-ui" style="display: none;">
         <button id="sound-toggle">🔊 효과음 켜짐</button>
         <div id="controls-guide">
-            <b>이동:</b> 방향키/WASD &nbsp;|&nbsp; <b>슬롯:</b> 1~6번<br>
+            <b>이동:</b> 방향키/WASD &nbsp;|&nbsp; <b>슬롯:</b> 1~7번<br>
             <b>버리기:</b> Q &nbsp;|&nbsp; <b>줍기:</b> E &nbsp;|&nbsp; <b>열매먹기:</b> F<br>
             <b>밭 개간:</b> Shift 꾹 &nbsp;|&nbsp; <b>상호작용:</b> Space<br>
             <b>상태:</b> <span id="terrain-badge">평지</span>
@@ -58,6 +58,15 @@
         <div id="chopping-sub" class="modal-sub">0% (취소: ESC)</div>
     </div>
 
+    <div id="mining-modal" class="action-modal">
+        <div class="modal-title">⛏️ 초록색 구간에서 Space!</div>
+        <div id="mine-gauge-track">
+            <div id="mine-target-zone"></div>
+            <div id="mine-gauge-cursor"></div>
+        </div>
+        <div id="mining-sub" class="modal-sub">성공 0/5 · Space로 초록색 구간 맞추기 (취소: ESC)</div>
+    </div>
+
     <!-- 제작대 설계도 탭 모달 -->
     <div id="craft-modal">
         <div class="craft-header">
@@ -85,6 +94,22 @@
             </div>
             <button id="select-shop-bp-btn">📐 상점 설계도 들고 설치하기</button>
         </div>
+        <div class="bp-card">
+            <div class="bp-title-row">
+                <span class="bp-name">⛏️ 광산 설계도</span>
+                <span class="bp-size">크기: 2 × 2 타일</span>
+            </div>
+            <div class="bp-desc">
+                상점에서 100골드에 구매하세요. 앞줄 두 칸에 원목 30개씩, 뒷줄 두 칸에 열매 4개씩 놓으면 건설됩니다.
+            </div>
+            <div class="bp-recipe-grid mine-recipe-grid">
+                <div class="bp-cell">🍒×4</div>
+                <div class="bp-cell">🍒×4</div>
+                <div class="bp-cell">🪵×30</div>
+                <div class="bp-cell">🪵×30</div>
+            </div>
+            <div class="bp-desc">완공 후 광산에서 Space 타이밍 미니게임을 5회 성공하면 돌 1개를 획득합니다.</div>
+        </div>
     </div>
 
     <!-- 완공된 상점 모달 -->
@@ -101,12 +126,20 @@
                 <span>🪵 원목 <small>(보유 <b id="shop-log-count">0</b>)</small></span>
                 <button id="sell-log-btn">1개 판매 · 5골드</button>
             </div>
+            <div class="shop-row">
+                <span>🪨 돌 <small>(보유 <b id="shop-stone-count">0</b>)</small></span>
+                <button id="sell-stone-btn">1개 판매 · 10골드</button>
+            </div>
         </section>
         <section class="shop-section">
             <h4>구매하기</h4>
             <div class="shop-row">
                 <span>🌱 묘목 <small>30골드</small></span>
                 <button id="buy-sapling-btn">묘목 1개 구매</button>
+            </div>
+            <div class="shop-row">
+                <span>⛏️ 광산 설계도 <small>100골드</small></span>
+                <button id="buy-mine-blueprint-btn">구매 · 설치</button>
             </div>
         </section>
         <button id="close-shop-btn">닫기 (ESC)</button>

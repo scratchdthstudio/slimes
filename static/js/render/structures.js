@@ -116,5 +116,42 @@ export function drawStructureEntity(s) {
         ctx.textAlign = "center";
         ctx.fillStyle = "#f0d2a0";
         ctx.fillText("나무 상점", cx, py + 30);
+    } else if (s.type === "mine") {
+        const pw = s.w * TILE_SIZE;
+        const ph = s.h * TILE_SIZE;
+        const cx = px + pw / 2;
+
+        ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+        ctx.fillRect(px + 5, py + ph - 7, pw - 10, 11);
+
+        ctx.fillStyle = "#75563c";
+        ctx.fillRect(px + 8, py + 21, pw - 16, ph - 28);
+        ctx.fillStyle = "#4e342e";
+        ctx.beginPath();
+        ctx.moveTo(px + 9, py + 30);
+        ctx.lineTo(cx, py + 10);
+        ctx.lineTo(px + pw - 9, py + 30);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#35251b";
+        ctx.fillRect(cx - 22, py + 31, 44, ph - 38);
+        ctx.strokeStyle = "#b5834b";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, py + 31);
+        ctx.lineTo(cx, py + 9);
+        ctx.lineTo(cx + 24, py + 31);
+        ctx.stroke();
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 19, py + 34);
+        ctx.lineTo(cx + 19, py + 34);
+        ctx.stroke();
+
+        ctx.font = "bold 11px 'Malgun Gothic', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f0d2a0";
+        ctx.fillText("광산", cx, py + ph - 9);
     }
 }

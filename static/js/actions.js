@@ -4,7 +4,7 @@ import { COLS, ROWS, TILE_SIZE } from "./config.js";
 import { craftModal, shopModal } from "./dom.js";
 import { spawnBerryHarvestParticles, spawnNotice } from "./effects.js";
 import { getHeldItem, inventory, renderInventoryUI } from "./inventory.js";
-import { hitChopTree, startChoppingMinigame, startWateringMinigame } from "./minigames.js";
+import { hitChopTree, hitMineGauge, startChoppingMinigame, startMiningMinigame, startWateringMinigame } from "./minigames.js";
 import { state } from "./state.js";
 import { renderShopUi, updateSurvivalHud } from "./ui.js";
 import { getBlueprintAt, getStructureAt } from "./world.js";
@@ -40,7 +40,7 @@ export function handleDropItem() {
 }
 
 export function handlePickupItems() {
-    if (state.hunger <= 0 || !state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
+    if (!state.myId || !state.players[state.myId] || state.isWateringMode || state.isChoppingMode) return;
     const me = state.players[state.myId];
     const gx = Math.max(0, Math.min(COLS - 1, Math.floor(me.x / TILE_SIZE)));
     const gy = Math.max(0, Math.min(ROWS - 1, Math.floor((me.y + 10) / TILE_SIZE)));
@@ -49,17 +49,6 @@ export function handlePickupItems() {
     if (!state.droppedItems[key] || Object.keys(state.droppedItems[key]).length === 0) {
         spawnNotice(me.x, me.y, "바닥에 주울 아이템이 없습니다.", "#dfe6e9");
         return;
-    }
-
-    if (state.hunger <= 3) {
-        const needed = Object.entries(state.droppedItems[key])
-            .reduce((total, [itemId, count]) => total + (inventory.some(slot => slot.id === itemId) ? count : 0), 0);
-        const carried = inventory.reduce((total, slot) => total + (slot.count === null ? 0 : slot.count), 0);
-        if (carried + needed > 2) {
-            spawnNotice(me.x, me.y, "배고파서 아이템을 2개까지만 들 수 있습니다!", "#ff7675");
-            playErrorSound();
-            return;
-        }
     }
 
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
@@ -100,6 +89,11 @@ export function handleEatBerry() {
 export function handleSpaceInteraction() {
     if (state.hunger <= 0 || !state.myId || !state.players[state.myId] || state.isWateringMode) return;
 
+    if (state.isMiningMode) {
+        hitMineGauge();
+        return;
+    }
+
     if (state.isChoppingMode) {
         hitChopTree();
         return;
@@ -115,7 +109,8 @@ export function handleSpaceInteraction() {
 
     // 0) 설계도 배치 모드 중일 때 -> Space로 설계도 확정 설치
     if (state.placingBlueprintType) {
-        const w = 3, h = 3;
+        const w = state.placingBlueprintType === "mine" ? 2 : 3;
+        const h = w;
         let valid = true;
         for (let dy = 0; dy < h; dy++) {
             for (let dx = 0; dx < w; dx++) {
@@ -132,7 +127,7 @@ export function handleSpaceInteraction() {
         }
 
         if (!valid) {
-            spawnNotice(me.x, me.y, "3×3 평지 공간이 부족하거나 장애물이 있습니다!");
+            spawnNotice(me.x, me.y, `${w}×${h} 평지 공간이 부족하거나 장애물이 있습니다!`);
             playErrorSound();
             return;
         }
@@ -157,6 +152,8 @@ export function handleSpaceInteraction() {
         } else if (struct.type === "shop") {
             renderShopUi();
             shopModal.style.display = "block";
+        } else if (struct.type === "mine") {
+            startMiningMinigame(`${struct.gx},${struct.gy}`);
         }
         return;
     }
@@ -181,7 +178,7 @@ export function handleSpaceInteraction() {
             startChoppingMinigame(tileKey, treeTile.stage);
         } else {
             const chance = treeTile.grow_chance || 50;
-            spawnNotice(me.x, me.y, `아직 어린 묘목입니다! 내일 아침 성장 확률: ${chance}%`, "#a3cb38");
+            spawnNotice(me.x, me.y, `아직 어린 묘목입니다! 다음 성장 판정 확률: ${chance}%`, "#a3cb38");
         }
         return;
     }
@@ -223,7 +220,7 @@ export function handleSpaceInteraction() {
             }
         } else {
             const chance = farmTile.grow_chance || 50;
-            spawnNotice(me.x, me.y, `촉촉한 상태입니다! 내일 아침 성장 확률: ${chance}%`, "#74b9ff");
+            spawnNotice(me.x, me.y, `촉촉한 상태입니다! 다음 성장 판정 확률: ${chance}%`, "#74b9ff");
         }
         return;
     }

@@ -1,7 +1,7 @@
-// 물주기 / 벌목 미니게임
+// 물주기 / 벌목 / 채굴 미니게임
 import { playChopHitSound } from "./audio.js";
 import { TILE_SIZE } from "./config.js";
-import { chopBarFill, chopKeyBox, choppingModal, choppingSub, targetKeyBox, waterBarFill, wateringModal } from "./dom.js";
+import { chopBarFill, chopKeyBox, choppingModal, choppingSub, mineGaugeCursor, mineTargetZone, miningModal, miningSub, targetKeyBox, waterBarFill, wateringModal } from "./dom.js";
 import { spawnWoodChipParticles } from "./effects.js";
 import { state } from "./state.js";
 
@@ -79,4 +79,65 @@ export function hitChopTree() {
             }));
         }
     }
+}
+
+export function startMiningMinigame(structureKey) {
+    state.isMiningMode = true;
+    state.miningStructureKey = structureKey;
+    state.mineGauge = 0;
+    state.mineDirection = 1;
+    state.mineHits = 0;
+    setMineTarget();
+    miningModal.style.display = "block";
+    updateMiningUi();
+}
+
+export function stopMiningMinigame() {
+    state.isMiningMode = false;
+    state.miningStructureKey = null;
+    state.mineHits = 0;
+    miningModal.style.display = "none";
+}
+
+export function updateMineGauge(dt) {
+    if (!state.isMiningMode) return;
+    state.mineGauge += state.mineDirection * 140 * dt;
+    if (state.mineGauge >= 100) {
+        state.mineGauge = 100;
+        state.mineDirection = -1;
+    } else if (state.mineGauge <= 0) {
+        state.mineGauge = 0;
+        state.mineDirection = 1;
+    }
+    updateMiningUi();
+}
+
+export function hitMineGauge() {
+    if (!state.isMiningMode || !state.miningStructureKey) return;
+    if (state.mineGauge >= state.mineTargetStart && state.mineGauge <= state.mineTargetStart + 20) {
+        state.mineHits += 1;
+        setMineTarget();
+        if (state.mineHits >= 5) {
+            const structureKey = state.miningStructureKey;
+            stopMiningMinigame();
+            if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+                state.ws.send(JSON.stringify({
+                    type: "mine_stone",
+                    key: structureKey
+                }));
+            }
+            return;
+        }
+    }
+    updateMiningUi();
+}
+
+function setMineTarget() {
+    state.mineTargetStart = 5 + Math.random() * 75;
+    mineTargetZone.style.left = `${state.mineTargetStart}%`;
+}
+
+function updateMiningUi() {
+    mineGaugeCursor.style.left = `${state.mineGauge}%`;
+    miningSub.textContent = `성공 ${state.mineHits}/5 · Space로 초록색 구간 맞추기 (취소: ESC)`;
 }

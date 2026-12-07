@@ -150,9 +150,34 @@
         display: none;
     }
     #chopping-modal { border-color: #e67e22; }
+    #mining-modal { width: 310px; border-color: #95a5a6; }
     .modal-title { font-size: 13px; font-weight: bold; margin-bottom: 8px; }
     #watering-title { color: #74b9ff; }
     #chopping-title { color: #fab1a0; }
+    #mine-gauge-track {
+        position: relative;
+        height: 22px;
+        margin: 14px 0 10px;
+        border: 2px solid #dfe6e9;
+        border-radius: 6px;
+        background: #2d3436;
+    }
+    #mine-target-zone {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 20%;
+        background: rgba(46, 204, 113, 0.8);
+    }
+    #mine-gauge-cursor {
+        position: absolute;
+        top: -5px;
+        bottom: -5px;
+        width: 4px;
+        transform: translateX(-50%);
+        background: #ffeaa7;
+        box-shadow: 0 0 5px #fff;
+    }
 
     .key-badge {
         display: inline-flex;
@@ -273,6 +298,7 @@
         border-radius: 8px;
         margin: 4px 0;
     }
+    .bp-recipe-grid.mine-recipe-grid { grid-template-columns: repeat(2, 42px); }
     .bp-cell {
         width: 34px;
         height: 34px;
