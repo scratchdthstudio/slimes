@@ -109,6 +109,25 @@ export function spawnBerryHarvestParticles(x, y) {
     }
 }
 
+export function spawnMiningSuccessParticles(x, y, count = 10) {
+    const colors = ["#dfe6e9", "#b2bec3", "#ffeaa7", "#ffffff"];
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 / count) * i;
+        const speed = 1.5 + Math.random() * 2;
+        particles.push({
+            x: x + (Math.random() - 0.5) * 8,
+            y: y + (Math.random() - 0.5) * 8,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            gravity: 0.12,
+            size: 3 + Math.floor(Math.random() * 3),
+            alpha: 1,
+            decay: 0.035,
+            color: colors[Math.floor(Math.random() * colors.length)]
+        });
+    }
+}
+
 export function updateAndDrawEffects() {
     for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
@@ -116,7 +135,7 @@ export function updateAndDrawEffects() {
         pt.y += pt.vy;
         if (pt.gravity) pt.vy += pt.gravity;
         pt.alpha -= pt.decay;
-        pt.size *= 0.96;
+        pt.size = Math.max(1, Math.floor(pt.size * 0.96));
 
         if (pt.alpha <= 0) {
             particles.splice(i, 1);
@@ -126,9 +145,7 @@ export function updateAndDrawEffects() {
         ctx.save();
         ctx.globalAlpha = pt.alpha;
         ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
         ctx.restore();
     }
 

@@ -1,8 +1,8 @@
 // 물주기 / 벌목 / 채굴 미니게임
-import { playChopHitSound } from "./audio.js";
+import { playChopHitSound, playMiningHitSound } from "./audio.js";
 import { TILE_SIZE } from "./config.js";
 import { chopBarFill, chopKeyBox, choppingModal, choppingSub, mineGaugeCursor, mineTargetZone, miningModal, miningSub, targetKeyBox, waterBarFill, wateringModal } from "./dom.js";
-import { spawnWoodChipParticles } from "./effects.js";
+import { spawnMiningSuccessParticles, spawnWoodChipParticles } from "./effects.js";
 import { state } from "./state.js";
 
 export function pickRandomLetter(exclude) {
@@ -116,6 +116,15 @@ export function hitMineGauge() {
     if (!state.isMiningMode || !state.miningStructureKey) return;
     if (state.mineGauge >= state.mineTargetStart && state.mineGauge <= state.mineTargetStart + 20) {
         state.mineHits += 1;
+        const structure = state.structures[state.miningStructureKey];
+        if (structure) {
+            spawnMiningSuccessParticles(
+                (structure.gx + structure.w / 2) * TILE_SIZE,
+                (structure.gy + structure.h / 2) * TILE_SIZE,
+                state.mineHits === 5 ? 20 : 10
+            );
+        }
+        playMiningHitSound(state.mineHits === 5);
         setMineTarget();
         if (state.mineHits >= 5) {
             const structureKey = state.miningStructureKey;

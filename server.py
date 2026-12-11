@@ -512,6 +512,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     blueprints[bp_id] = {
                         "id": bp_id,
                         "type": bp_type,
+                        "placer_id": player_id,
                         "gx": gx,
                         "gy": gy,
                         "w": w,
@@ -526,6 +527,11 @@ async def websocket_endpoint(websocket: WebSocket):
                     })
                     # 이미 바닥에 아이템이 놓여있던 경우 즉시 체크
                     await check_blueprint_completion(bp_id)
+                else:
+                    await websocket.send_json({
+                        "type": "blueprint_placement_failed",
+                        "bp_type": bp_type
+                    })
 
             elif msg_type == "chat":
                 # 채팅 메시지 처리

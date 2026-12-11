@@ -6,7 +6,7 @@ import { spawnBerryHarvestParticles, spawnNotice } from "./effects.js";
 import { getHeldItem, inventory, renderInventoryUI } from "./inventory.js";
 import { hitChopTree, hitMineGauge, startChoppingMinigame, startMiningMinigame, startWateringMinigame } from "./minigames.js";
 import { state } from "./state.js";
-import { renderShopUi, updateSurvivalHud } from "./ui.js";
+import { renderCraftUi, renderShopUi, updateSurvivalHud } from "./ui.js";
 import { getBlueprintAt, getStructureAt } from "./world.js";
 
 export function handleDropItem() {
@@ -133,6 +133,10 @@ export function handleSpaceInteraction() {
         }
 
         if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+            if (state.placingBlueprintType === "mine") {
+                state.mineBlueprintPlacementPending = true;
+                renderCraftUi();
+            }
             state.ws.send(JSON.stringify({
                 type: "place_blueprint",
                 bp_type: state.placingBlueprintType,
@@ -148,6 +152,7 @@ export function handleSpaceInteraction() {
     const struct = getStructureAt(gx, gy);
     if (struct) {
         if (struct.type === "workbench") {
+            renderCraftUi();
             craftModal.style.display = "block";
         } else if (struct.type === "shop") {
             renderShopUi();

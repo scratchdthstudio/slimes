@@ -4,6 +4,7 @@ slimeSprite.src = "/static/Sprite-0003-Sheet.png";
 
 export function drawItemIcon(targetCtx, itemId, cx, cy, scale = 1.0, tintSlime = false) {
     targetCtx.save();
+    targetCtx.imageSmoothingEnabled = false;
     targetCtx.translate(cx, cy);
     targetCtx.scale(scale, scale);
 

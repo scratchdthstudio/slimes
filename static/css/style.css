@@ -1,4 +1,4 @@
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', monospace; }
     body {
         background-color: #1e272e;
         display: flex;
@@ -12,8 +12,7 @@
         position: relative;
         width: 800px;
         height: 600px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        border-radius: 8px;
+        box-shadow: 4px 4px 0 rgba(0,0,0,0.45);
         overflow: hidden;
     }
     canvas {
@@ -37,16 +36,16 @@
     #login-box {
         background: #2f3640;
         padding: 30px;
-        border-radius: 12px;
+        border-radius: 0;
         text-align: center;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        box-shadow: 4px 4px 0 rgba(0,0,0,0.4);
     }
     #login-box h2 { margin-bottom: 15px; color: #a3cb38; }
     #nickname-input {
         padding: 10px;
         font-size: 16px;
         border: none;
-        border-radius: 6px;
+        border-radius: 0;
         width: 220px;
         margin-bottom: 15px;
         text-align: center;
@@ -57,7 +56,7 @@
         background: #4cd137;
         color: white;
         border: none;
-        border-radius: 6px;
+        border-radius: 0;
         cursor: pointer;
         font-weight: bold;
     }
@@ -72,7 +71,7 @@
         background: rgba(25, 34, 43, 0.85);
         border: 1px solid rgba(255, 255, 255, 0.25);
         padding: 6px 16px;
-        border-radius: 20px;
+        border-radius: 0;
         color: white;
         font-size: 13px;
         font-weight: bold;
@@ -80,7 +79,7 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+        box-shadow: 2px 2px 0 rgba(0,0,0,0.35);
         white-space: nowrap;
     }
     #day-text { color: #ffeaa7; }
@@ -94,7 +93,7 @@
         transform: translateX(-50%);
         background: rgba(25, 34, 43, 0.88);
         border: 1px solid rgba(255, 255, 255, 0.22);
-        border-radius: 18px;
+        border-radius: 0;
         padding: 5px 10px;
         color: white;
         display: flex;
@@ -111,10 +110,10 @@
         width: 9px;
         height: 9px;
         border: 1px solid #e17055;
-        border-radius: 50%;
+        border-radius: 0;
         background: rgba(225, 112, 85, 0.16);
     }
-    .hunger-pip.filled { background: #ff7675; box-shadow: 0 0 4px rgba(255, 118, 117, 0.7); }
+    .hunger-pip.filled { background: #ff7675; }
     #hunger-value { color: #ffeaa7; }
     .hud-divider { height: 15px; border-left: 1px solid rgba(255,255,255,0.28); margin: 0 2px; }
     #gold-icon, .shop-wallet img { width: 16px; height: 16px; image-rendering: pixelated; }
@@ -123,7 +122,7 @@
         margin-left: 3px;
         padding: 4px 7px;
         border: 1px solid #a3cb38;
-        border-radius: 10px;
+        border-radius: 0;
         background: #6d8c2f;
         color: white;
         font-size: 10px;
@@ -140,13 +139,13 @@
         transform: translate(-50%, -138%);
         background: rgba(25, 34, 43, 0.93);
         border: 2px solid #3498db;
-        border-radius: 12px;
+        border-radius: 0;
         padding: 12px 18px;
         width: 245px;
         text-align: center;
         color: white;
         z-index: 15;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
         display: none;
     }
     #chopping-modal { border-color: #e67e22; }
@@ -159,7 +158,7 @@
         height: 22px;
         margin: 14px 0 10px;
         border: 2px solid #dfe6e9;
-        border-radius: 6px;
+        border-radius: 0;
         background: #2d3436;
     }
     #mine-target-zone {
@@ -176,7 +175,7 @@
         width: 4px;
         transform: translateX(-50%);
         background: #ffeaa7;
-        box-shadow: 0 0 5px #fff;
+        box-shadow: 2px 0 0 #fff;
     }
 
     .key-badge {
@@ -188,17 +187,17 @@
         padding: 0 12px;
         background: #0984e3;
         border: 3px solid #dfe6e9;
-        border-radius: 10px;
+        border-radius: 0;
         font-size: 20px;
         font-weight: bold;
         color: #ffffff;
         margin-bottom: 8px;
-        box-shadow: 0 4px 0 #2d3436;
+        box-shadow: 3px 3px 0 #2d3436;
         transition: transform 0.06s, background 0.08s;
     }
     .key-badge.holding {
         transform: translateY(3px);
-        box-shadow: 0 1px 0 #2d3436;
+        box-shadow: 1px 1px 0 #2d3436;
         background: #00cec9;
         border-color: #ffeaa7;
     }
@@ -212,7 +211,7 @@
         width: 100%;
         height: 12px;
         background: #2d3436;
-        border-radius: 6px;
+        border-radius: 0;
         overflow: hidden;
         border: 1px solid #636e72;
         margin-bottom: 5px;
@@ -220,13 +219,13 @@
     #water-bar-fill {
         width: 0%;
         height: 100%;
-        background: linear-gradient(90deg, #0984e3, #00cec9);
+        background: #00a8cc;
         transition: width 0.05s linear;
     }
     #chop-bar-fill {
         width: 0%;
         height: 100%;
-        background: linear-gradient(90deg, #e67e22, #f1c40f);
+        background: #e6a23c;
         transition: width 0.06s ease-out;
     }
     .modal-sub { font-size: 11px; color: #b2bec3; }
@@ -237,14 +236,15 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 390px;
+        width: 450px;
+        max-height: 90%;
+        overflow-y: auto;
         background: rgba(28, 37, 46, 0.96);
         border: 2px solid #d4a373;
-        border-radius: 14px;
         padding: 18px;
         color: white;
         z-index: 22;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.65);
         display: none;
     }
     .craft-header {
@@ -255,21 +255,20 @@
         padding-bottom: 10px;
         margin-bottom: 12px;
     }
-    .craft-header h3 { color: #ffeaa7; font-size: 16px; }
+    .craft-header h3 { color: #ffeaa7; font-size: 18px; letter-spacing: 1px; }
     #close-craft-btn {
         background: #e17055;
         border: none;
         color: white;
         width: 26px;
         height: 26px;
-        border-radius: 6px;
         cursor: pointer;
         font-weight: bold;
     }
     .bp-card {
         background: rgba(47, 54, 64, 0.95);
         border: 1px solid #636e72;
-        border-radius: 10px;
+        border-radius: 0;
         padding: 12px;
         display: flex;
         flex-direction: column;
@@ -280,12 +279,12 @@
         justify-content: space-between;
         align-items: center;
     }
-    .bp-name { font-size: 15px; font-weight: bold; color: #74b9ff; }
+    .bp-name { font-size: 16px; font-weight: bold; color: #ffeaa7; }
     .bp-size {
         font-size: 11px;
         background: #0984e3;
         padding: 2px 8px;
-        border-radius: 10px;
+        border-radius: 0;
     }
     .bp-desc { font-size: 12px; color: #dcdde1; line-height: 1.5; }
     .bp-recipe-grid {
@@ -295,7 +294,7 @@
         justify-content: center;
         background: rgba(0,0,0,0.35);
         padding: 8px;
-        border-radius: 8px;
+        border-radius: 0;
         margin: 4px 0;
     }
     .bp-recipe-grid.mine-recipe-grid { grid-template-columns: repeat(2, 42px); }
@@ -303,7 +302,7 @@
         width: 34px;
         height: 34px;
         border: 1px dashed rgba(116, 185, 255, 0.6);
-        border-radius: 4px;
+        border-radius: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -322,12 +321,21 @@
         background: #00b894;
         color: white;
         border: none;
-        border-radius: 8px;
         font-weight: bold;
         font-size: 13px;
         cursor: pointer;
     }
     #select-shop-bp-btn:hover { background: #00a884; }
+    #select-mine-bp-btn {
+        padding: 9px;
+        background: #a3cb38;
+        color: #1e272e;
+        border: 2px solid #dced8a;
+        font-weight: bold;
+        font-size: 13px;
+        cursor: pointer;
+    }
+    #select-mine-bp-btn:disabled { background: #4b5359; border-color: #636e72; color: #b2bec3; cursor: default; }
 
     /* 상점 팝업 모달 (완공된 상점과 상호작용 시) */
     #shop-modal {
@@ -336,13 +344,12 @@
         left: 50%;
         transform: translate(-50%, -50%);
         width: 390px;
-        background: linear-gradient(145deg, rgba(73, 48, 32, 0.98), rgba(39, 29, 23, 0.98));
+        background: rgba(57, 39, 27, 0.98);
         border: 3px solid #a87543;
-        border-radius: 14px;
         padding: 18px;
         color: white;
         z-index: 22;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.65);
         display: none;
         text-align: center;
     }
@@ -353,7 +360,7 @@
         gap: 5px;
         margin-bottom: 10px;
         padding: 4px 10px;
-        border-radius: 12px;
+        border-radius: 0;
         background: rgba(0,0,0,0.3);
         color: #ffeaa7;
         font-size: 13px;
@@ -363,7 +370,7 @@
         margin: 7px 0;
         padding: 8px 10px;
         border: 1px solid rgba(220, 180, 125, 0.35);
-        border-radius: 8px;
+        border-radius: 0;
         background: rgba(30, 21, 16, 0.48);
         text-align: left;
     }
@@ -381,7 +388,7 @@
     .shop-row button {
         padding: 5px 8px;
         border: 1px solid #b98a56;
-        border-radius: 6px;
+        border-radius: 0;
         background: #795532;
         color: white;
         font-size: 11px;
@@ -396,7 +403,7 @@
         background: #795532;
         color: white;
         border: none;
-        border-radius: 6px;
+        border-radius: 0;
         cursor: pointer;
         font-weight: bold;
     }
@@ -411,10 +418,10 @@
         gap: 8px;
         background: rgba(25, 34, 43, 0.85);
         padding: 7px 10px;
-        border-radius: 12px;
+        border-radius: 0;
         border: 1px solid rgba(255, 255, 255, 0.25);
         z-index: 12;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+        box-shadow: 3px 3px 0 rgba(0,0,0,0.45);
     }
     .inv-slot {
         position: relative;
@@ -422,7 +429,7 @@
         height: 50px;
         background: rgba(47, 54, 64, 0.9);
         border: 2px solid #576574;
-        border-radius: 8px;
+        border-radius: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -436,7 +443,7 @@
         border-color: #a3cb38;
         background: rgba(163, 203, 56, 0.22);
         transform: translateY(-2px);
-        box-shadow: 0 0 10px rgba(163, 203, 56, 0.45);
+        box-shadow: 2px 2px 0 rgba(163, 203, 56, 0.45);
     }
     .slot-num {
         position: absolute;
@@ -468,7 +475,7 @@
         right: 12px;
         background: rgba(30, 39, 46, 0.85);
         padding: 8px 12px;
-        border-radius: 8px;
+        border-radius: 0;
         border: 1px solid rgba(255, 255, 255, 0.2);
         z-index: 10;
         display: flex;
@@ -481,7 +488,7 @@
     #yt-url-input {
         flex: 1;
         padding: 5px 8px;
-        border-radius: 4px;
+        border-radius: 0;
         border: none;
         font-size: 12px;
         outline: none;
@@ -489,7 +496,7 @@
     #yt-play-btn, #yt-stop-btn {
         padding: 5px 8px;
         border: none;
-        border-radius: 4px;
+        border-radius: 0;
         font-size: 12px;
         font-weight: bold;
         cursor: pointer;
@@ -509,13 +516,12 @@
     #yt-player-wrapper {
         width: 100%;
         height: 120px;
-        border-radius: 4px;
         overflow: hidden;
         display: none;
         background: #000;
     }
 
-    /* 상단 좌측 사운드 토글 및 조작 안내 */
+    /* 상단 좌측 사운드 토글 */
     #top-left-ui {
         position: absolute;
         top: 12px;
@@ -530,24 +536,11 @@
         color: white;
         border: 1px solid rgba(255, 255, 255, 0.2);
         padding: 6px 12px;
-        border-radius: 20px;
+        border-radius: 0;
         font-size: 12px;
         cursor: pointer;
         width: fit-content;
     }
-    #controls-guide {
-        background: rgba(0, 0, 0, 0.65);
-        color: #f5f6fa;
-        padding: 7px 10px;
-        border-radius: 6px;
-        font-size: 11px;
-        line-height: 1.55;
-    }
-    #terrain-badge {
-        color: #a3cb38;
-        font-weight: bold;
-    }
-
     /* 하단 채팅창 */
     #chat-bar {
         position: absolute;
@@ -562,7 +555,6 @@
     #chat-input {
         flex: 1;
         padding: 9px 14px;
-        border-radius: 20px;
         border: 2px solid rgba(255,255,255,0.6);
         background: rgba(0, 0, 0, 0.65);
         color: white;

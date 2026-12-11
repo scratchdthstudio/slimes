@@ -16,6 +16,8 @@ export const state = {
     lastHungerDay: 1,
     lastSplitMilestone: 0,
     placingBlueprintType: null,
+    mineBlueprintOwned: false,
+    mineBlueprintPlacementPending: false,
     selectedSlot: 0,
     terrainGrid: [],
     mapDetails: [],

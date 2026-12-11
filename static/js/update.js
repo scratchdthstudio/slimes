@@ -1,7 +1,7 @@
 // 프레임별 로직 갱신 (이동, 개간, 미니게임 진행, 서버 동기화)
 import { playDigSound, playErrorSound, playWaterTickSound } from "./audio.js";
-import { COLS, CROP_STAGE_NAMES, ROWS, TERRAIN_TYPES, TILE_SIZE, TREE_STAGE_NAMES, WORLD_HEIGHT, WORLD_WIDTH } from "./config.js";
-import { canvas, chopBarFill, choppingSub, craftModal, shopModal, targetKeyBox, terrainBadge, waterBarFill, wateringSub } from "./dom.js";
+import { COLS, ROWS, TERRAIN_TYPES, TILE_SIZE, WORLD_HEIGHT, WORLD_WIDTH } from "./config.js";
+import { canvas, chopBarFill, choppingSub, craftModal, shopModal, targetKeyBox, waterBarFill, wateringSub } from "./dom.js";
 import { spawnDigParticles, spawnNotice, spawnWaterParticles } from "./effects.js";
 import { getHeldItem } from "./inventory.js";
 import { pickRandomLetter, stopChoppingMinigame, stopWateringMinigame, updateMineGauge } from "./minigames.js";
@@ -30,30 +30,6 @@ export function update(dt) {
     const tileKey = `${gx},${gy}`;
 
     const struct = getStructureAt(gx, gy);
-    const farm = state.farmlands[tileKey];
-    const tree = state.trees[tileKey];
-    if (struct) {
-        terrainBadge.textContent = struct.type === "workbench"
-            ? "제작대 (Space: 설계도)"
-            : struct.type === "mine" ? "광산 (Space: 채굴)" : "마을 상점";
-    } else if (tree) {
-        const tName = TREE_STAGE_NAMES[tree.stage] || "나무";
-        terrainBadge.textContent = tree.stage < 3
-            ? `${tName} (성장확률 ${tree.grow_chance || 50}%)`
-            : `${tName} (벌목 시 원목 5개 + 묘목)`;
-    } else if (farm) {
-        const stName = CROP_STAGE_NAMES[farm.stage] || "밭";
-        if (farm.stage >= 1 && farm.stage <= 3) {
-            const waterLabel = farm.watered ? "물줌" : "목마름";
-            terrainBadge.textContent = `${stName} (${waterLabel} · 성장확률 ${farm.grow_chance || 50}%)`;
-        } else {
-            terrainBadge.textContent = `${terrainInfo.name} (${stName})`;
-        }
-    } else {
-        terrainBadge.textContent = terrainInfo.name;
-    }
-    terrainBadge.style.color = terrainInfo.canFarm ? "#a3cb38" : "#ff7675";
-
     let isDigging = false;
     let dx = 0;
     let dy = 0;

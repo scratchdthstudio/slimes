@@ -1,5 +1,5 @@
 // 제작대/상점 모달 및 시간 HUD
-import { buyMineBlueprintBtn, buySaplingBtn, clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, goldCount, hungerPips, hungerValue, selectShopBpBtn, sellBerryBtn, sellLogBtn, sellStoneBtn, shopBerryCount, shopGoldCount, shopLogCount, shopModal, shopStoneCount, splitButton, sunIcon } from "./dom.js";
+import { buyMineBlueprintBtn, buySaplingBtn, clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, goldCount, hungerPips, hungerValue, selectMineBpBtn, selectShopBpBtn, sellBerryBtn, sellLogBtn, sellStoneBtn, shopBerryCount, shopGoldCount, shopLogCount, shopModal, shopStoneCount, splitButton, sunIcon } from "./dom.js";
 import { spawnNotice } from "./effects.js";
 import { addInventoryItem, getAvailableCapacity, inventory, renderInventoryUI } from "./inventory.js";
 import { state } from "./state.js";
@@ -17,6 +17,16 @@ export function initModals() {
         }
     });
 
+    selectMineBpBtn.addEventListener("click", () => {
+        if (!state.mineBlueprintOwned || state.mineBlueprintPlacementPending) return;
+        craftModal.style.display = "none";
+        state.placingBlueprintType = "mine";
+        if (state.myId && state.players[state.myId]) {
+            const me = state.players[state.myId];
+            spawnNotice(me.x, me.y, "광산 설계도를 선택했습니다. 원하는 위치에서 Space로 설치하세요. (취소: ESC)", "#ffeaa7");
+        }
+    });
+
     closeShopBtn.addEventListener("click", () => {
         shopModal.style.display = "none";
     });
@@ -28,6 +38,7 @@ export function initModals() {
     buyMineBlueprintBtn.addEventListener("click", buyMineBlueprint);
     splitButton.addEventListener("click", splitSlime);
     updateSurvivalHud();
+    renderCraftUi();
     renderShopUi();
 }
 
@@ -55,15 +66,28 @@ function buySapling() {
 }
 
 function buyMineBlueprint() {
-    if (state.hunger <= 0 || shopModal.style.display !== "block" || state.gold < 100) return;
+    if (state.hunger <= 0 || shopModal.style.display !== "block" || state.gold < 100 || state.mineBlueprintOwned) return;
     state.gold -= 100;
-    state.placingBlueprintType = "mine";
-    shopModal.style.display = "none";
+    state.mineBlueprintOwned = true;
     renderShopUi();
+    renderCraftUi();
     updateSurvivalHud();
     if (state.myId && state.players[state.myId]) {
         const me = state.players[state.myId];
-        spawnNotice(me.x, me.y, "⛏️ 광산 설계도를 구매했습니다! 원하는 위치에서 [Space]로 설치하세요. (취소: ESC)", "#74b9ff");
+        spawnNotice(me.x, me.y, "광산 설계도를 제작대에 보관했습니다. 제작대의 설계도 탭에서 사용하세요.", "#ffeaa7");
+    }
+}
+
+export function renderCraftUi() {
+    if (state.mineBlueprintPlacementPending) {
+        selectMineBpBtn.disabled = true;
+        selectMineBpBtn.textContent = "설계도 설치 확인 중...";
+    } else if (state.mineBlueprintOwned) {
+        selectMineBpBtn.disabled = false;
+        selectMineBpBtn.textContent = "광산 설계도 설치하기";
+    } else {
+        selectMineBpBtn.disabled = true;
+        selectMineBpBtn.textContent = "상점에서 광산 설계도를 구매하세요";
     }
 }
 
@@ -111,7 +135,9 @@ export function renderShopUi() {
     sellLogBtn.disabled = state.hunger <= 0 || logs < 1;
     sellStoneBtn.disabled = state.hunger <= 0 || stones < 1;
     buySaplingBtn.disabled = state.hunger <= 0 || state.gold < 30 || getAvailableCapacity() < 1;
-    buyMineBlueprintBtn.disabled = state.hunger <= 0 || state.gold < 100;
+    buyMineBlueprintBtn.disabled = state.hunger <= 0 || state.gold < 100 || state.mineBlueprintOwned;
+    buyMineBlueprintBtn.textContent = state.mineBlueprintOwned ? "제작대에 보관됨" : "설계도 구매";
+    renderCraftUi();
 }
 
 export function updateTimeHud() {

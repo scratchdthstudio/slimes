@@ -174,19 +174,12 @@ export function drawEntitiesSorted() {
             const boxY = nameY - 42;
 
             ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
-            ctx.beginPath();
-            ctx.roundRect(boxX, boxY, boxW, boxH, 8);
-            ctx.fill();
+            ctx.fillRect(boxX, boxY, boxW, boxH);
             ctx.strokeStyle = "#2f3640";
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            ctx.beginPath();
-            ctx.moveTo(p.x - 5, boxY + boxH);
-            ctx.lineTo(p.x + 5, boxY + boxH);
-            ctx.lineTo(p.x, boxY + boxH + 6);
-            ctx.closePath();
-            ctx.fill();
+            ctx.fillRect(p.x - 3, boxY + boxH, 6, 4);
 
             ctx.fillStyle = "#1e272e";
             ctx.fillText(p.chat, p.x, boxY + 18);

@@ -6,7 +6,7 @@ import { spawnBerryHarvestParticles, spawnDigParticles, spawnNotice, spawnWaterP
 import { addInventoryItem, getHeldItem, renderInventoryUI } from "./inventory.js";
 import { state } from "./state.js";
 import { generateWorldTerrain } from "./terrain.js";
-import { updateTimeHud } from "./ui.js";
+import { renderCraftUi, renderShopUi, updateTimeHud } from "./ui.js";
 import { setYoutubeVideo } from "./youtube.js";
 
 export function joinGame() {
@@ -179,7 +179,21 @@ export function joinGame() {
             }
         } else if (data.type === "blueprint_placed") {
             state.blueprints[data.blueprint.id] = data.blueprint;
+            if (data.blueprint.type === "mine" && data.blueprint.placer_id === state.myId) {
+                state.mineBlueprintOwned = false;
+                state.mineBlueprintPlacementPending = false;
+                renderCraftUi();
+                renderShopUi();
+            }
             playPlantSound();
+        } else if (data.type === "blueprint_placement_failed") {
+            if (data.bp_type === "mine") {
+                state.mineBlueprintPlacementPending = false;
+                renderCraftUi();
+                if (state.myId && state.players[state.myId]) {
+                    spawnNotice(state.players[state.myId].x, state.players[state.myId].y, "설치할 수 없는 위치입니다. 광산 설계도는 보관되어 있습니다.", "#ff7675");
+                }
+            }
         } else if (data.type === "blueprint_crafting_started") {
             state.blueprints[data.blueprint.id] = data.blueprint;
             // 클라이언트 기준 시간으로 보정하여 부드러운 게이지 표시

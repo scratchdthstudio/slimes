@@ -78,6 +78,25 @@ export function playChopHitSound() {
     osc.stop(now + 0.09);
 }
 
+export function playMiningHitSound(isFinalHit = false) {
+    if (!state.soundEnabled || !state.audioCtx) return;
+    const now = state.audioCtx.currentTime;
+    const notes = isFinalHit ? [523.25, 659.25, 783.99] : [392, 523.25];
+    notes.forEach((frequency, index) => {
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        const start = now + index * 0.045;
+        osc.type = "square";
+        osc.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(isFinalHit ? 0.18 : 0.12, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + (isFinalHit ? 0.2 : 0.09));
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + (isFinalHit ? 0.2 : 0.09));
+    });
+}
+
 export function playTreeFallSound() {
     if (!state.soundEnabled || !state.audioCtx) return;
     const now = state.audioCtx.currentTime;

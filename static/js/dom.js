@@ -1,6 +1,7 @@
 // DOM 요소 참조 모음 (type="module" 스크립트는 DOM 파싱 후 실행되므로 바로 조회 가능)
 export const canvas = document.getElementById("gameCanvas");
 export const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
 
 export const inventoryBar = document.getElementById("inventory-bar");
 export const soundToggleBtn = document.getElementById("sound-toggle");
@@ -13,6 +14,7 @@ export const ytIframe = document.getElementById("yt-iframe");
 export const craftModal = document.getElementById("craft-modal");
 export const closeCraftBtn = document.getElementById("close-craft-btn");
 export const selectShopBpBtn = document.getElementById("select-shop-bp-btn");
+export const selectMineBpBtn = document.getElementById("select-mine-bp-btn");
 export const shopModal = document.getElementById("shop-modal");
 export const closeShopBtn = document.getElementById("close-shop-btn");
 export const hungerPips = document.getElementById("hunger-pips");
@@ -35,7 +37,6 @@ export const chatBar = document.getElementById("chat-bar");
 export const chatInput = document.getElementById("chat-input");
 export const youtubePanel = document.getElementById("youtube-panel");
 export const topLeftUi = document.getElementById("top-left-ui");
-export const terrainBadge = document.getElementById("terrain-badge");
 export const timeHud = document.getElementById("time-hud");
 export const survivalHud = document.getElementById("survival-hud");
 export const sunIcon = document.getElementById("sun-icon");
