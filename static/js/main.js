@@ -14,6 +14,7 @@ import { camera, state } from "./state.js";
 import { generateWorldTerrain } from "./terrain.js";
 import { initModals } from "./ui.js";
 import { update } from "./update.js";
+import { initUiTestMode } from "./ui-test.js";
 import { initYoutube } from "./youtube.js";
 
 export function gameLoop(now) {
@@ -43,7 +44,11 @@ generateWorldTerrain(12345);
 initSoundToggle();
 initYoutube();
 initModals();
-initJoin();
-initInput();
+if (new URLSearchParams(window.location.search).get("ui-test") === "1") {
+    initUiTestMode();
+} else {
+    initJoin();
+    initInput();
+}
 
 requestAnimationFrame(gameLoop);

@@ -7,6 +7,26 @@
 </head>
 <body>
 
+<aside id="ui-test-panel" aria-label="UI 미리보기 도구" hidden>
+    <div class="ui-test-heading">
+        <div>
+            <strong>UI 빠른 미리보기</strong>
+            <p>서버 접속 없이 화면을 전환합니다.</p>
+        </div>
+        <button id="ui-test-exit" type="button">게임으로 돌아가기</button>
+    </div>
+    <div class="ui-test-screens" role="group" aria-label="미리 볼 화면">
+        <button type="button" data-ui-screen="login">입장 화면</button>
+        <button type="button" data-ui-screen="game" aria-pressed="true">게임 HUD</button>
+        <button type="button" data-ui-screen="craft">설계도</button>
+        <button type="button" data-ui-screen="shop">상점</button>
+        <button type="button" data-ui-screen="watering">물주기</button>
+        <button type="button" data-ui-screen="chopping">벌목</button>
+        <button type="button" data-ui-screen="mining">광산</button>
+    </div>
+    <p id="ui-test-description" aria-live="polite">HUD, 인벤토리, 채팅과 주크박스를 확인합니다.</p>
+</aside>
+
 <div id="game-container">
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
