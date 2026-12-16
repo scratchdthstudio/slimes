@@ -84,46 +84,57 @@
     <!-- 제작대 설계도 탭 모달 -->
     <div id="craft-modal">
         <div class="craft-header">
-            <h3>제작대 / 건축 설계도</h3>
+            <h3>나무 제작대</h3>
             <button id="close-craft-btn">✕</button>
         </div>
-        <div class="bp-card">
-            <div class="bp-title-row">
-                <span class="bp-name">상점 설계도</span>
-                <span class="bp-size">크기: 3 × 3 타일</span>
+        <div class="craft-bench">
+            <div class="bench-stump" aria-hidden="true"><span></span></div>
+            <div class="bench-shelf" aria-hidden="true"></div>
+            <div class="blueprint-carousel" aria-label="건축 설계도">
+                <article class="bp-card" data-blueprint-page="0">
+                    <div class="bp-title-row">
+                        <span class="bp-name">상점 설계도</span>
+                        <span class="bp-size">3 × 3 타일</span>
+                    </div>
+                    <div class="bp-desc">
+                        설계도를 평지에 놓고 각 칸에 원목과 열매를 채우면 상점이 지어집니다.
+                    </div>
+                    <div class="bp-recipe-grid">
+                        <div class="bp-cell">🪵×10</div>
+                        <div class="bp-cell empty">빈칸</div>
+                        <div class="bp-cell">🪵×10</div>
+                        <div class="bp-cell empty">빈칸</div>
+                        <div class="bp-cell">🍒×4</div>
+                        <div class="bp-cell empty">빈칸</div>
+                        <div class="bp-cell">🪵×10</div>
+                        <div class="bp-cell empty">빈칸</div>
+                        <div class="bp-cell">🪵×10</div>
+                    </div>
+                    <button id="select-shop-bp-btn">상점 설계도 들고 설치하기</button>
+                </article>
+                <article class="bp-card" data-blueprint-page="1" hidden>
+                    <div class="bp-title-row">
+                        <span class="bp-name">광산 설계도</span>
+                        <span class="bp-size">2 × 2 타일</span>
+                    </div>
+                    <div class="bp-desc">
+                        상점에서 산 설계도입니다. 뒤쪽에는 열매 4개씩, 앞쪽에는 원목 30개씩 놓아주세요.
+                    </div>
+                    <div class="bp-recipe-grid mine-recipe-grid">
+                        <div class="bp-cell">🍒×4</div>
+                        <div class="bp-cell">🍒×4</div>
+                        <div class="bp-cell">🪵×30</div>
+                        <div class="bp-cell">🪵×30</div>
+                    </div>
+                    <button id="select-mine-bp-btn" disabled>상점에서 광산 설계도를 구매하세요</button>
+                    <div class="bp-desc">완공 후 타이밍을 맞춰 돌을 채굴할 수 있습니다.</div>
+                </article>
             </div>
-            <div class="bp-desc">
-                설계도를 평지에 설치하고 각 칸에 원목과 열매를 놓으면 자동으로 건설됩니다.
+            <div class="blueprint-controls">
+                <button id="blueprint-prev" type="button" aria-label="이전 설계도">←</button>
+                <span id="blueprint-page-label" aria-live="polite">1 / 2</span>
+                <button id="blueprint-next" type="button" aria-label="다음 설계도">→</button>
             </div>
-            <div class="bp-recipe-grid">
-                <div class="bp-cell">🪵×10</div>
-                <div class="bp-cell empty">빈칸</div>
-                <div class="bp-cell">🪵×10</div>
-                <div class="bp-cell empty">빈칸</div>
-                <div class="bp-cell">🍒×4</div>
-                <div class="bp-cell empty">빈칸</div>
-                <div class="bp-cell">🪵×10</div>
-                <div class="bp-cell empty">빈칸</div>
-                <div class="bp-cell">🪵×10</div>
-            </div>
-            <button id="select-shop-bp-btn">📐 상점 설계도 들고 설치하기</button>
-        </div>
-        <div class="bp-card">
-            <div class="bp-title-row">
-                <span class="bp-name">광산 설계도</span>
-                <span class="bp-size">크기: 2 × 2 타일</span>
-            </div>
-            <div class="bp-desc">
-                상점에서 구매한 설계도는 여기에 보관됩니다. 설치 후 뒷줄에 열매 4개씩, 앞줄에 원목 30개씩 놓으면 자동 건설됩니다.
-            </div>
-            <div class="bp-recipe-grid mine-recipe-grid">
-                <div class="bp-cell">🍒×4</div>
-                <div class="bp-cell">🍒×4</div>
-                <div class="bp-cell">🪵×30</div>
-                <div class="bp-cell">🪵×30</div>
-            </div>
-            <button id="select-mine-bp-btn" disabled>상점에서 광산 설계도를 구매하세요</button>
-            <div class="bp-desc">완공 후 광산에서 타이밍 판정 5회 성공 시 돌 1개를 획득합니다.</div>
         </div>
     </div>
 
@@ -190,6 +201,7 @@
     <div id="chat-bar" style="display: none;">
         <input type="text" id="chat-input" placeholder="Enter를 눌러 채팅 입력..." maxlength="40">
     </div>
+    <div id="chat-log" aria-live="polite" aria-label="플레이어 채팅"></div>
 </div>
 
 <script type="module" src="/static/js/main.js"></script>

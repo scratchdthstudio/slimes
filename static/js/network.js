@@ -1,7 +1,7 @@
 // 웹소켓 접속 및 서버 메시지 처리
 import { initAudio, playBerryBoostSound, playBuildCompleteSound, playChatSound, playJoinSound, playMorningChime, playPlantSound, playTillCompleteSound, playTreeFallSound, playWaterCompleteSound } from "./audio.js";
 import { TILE_SIZE } from "./config.js";
-import { chatBar, inventoryBar, joinBtn, loginOverlay, nicknameInput, survivalHud, timeHud, topLeftUi, youtubePanel } from "./dom.js";
+import { chatBar, chatLog, inventoryBar, joinBtn, loginOverlay, nicknameInput, survivalHud, timeHud, topLeftUi, youtubePanel } from "./dom.js";
 import { spawnBerryHarvestParticles, spawnDigParticles, spawnNotice, spawnWaterParticles, spawnWoodChipParticles } from "./effects.js";
 import { addInventoryItem, getHeldItem, renderInventoryUI } from "./inventory.js";
 import { state } from "./state.js";
@@ -10,6 +10,7 @@ import { renderCraftUi, renderShopUi, updateTimeHud } from "./ui.js";
 import { setYoutubeVideo } from "./youtube.js";
 
 export function joinGame() {
+    if (state.ws && (state.ws.readyState === WebSocket.CONNECTING || state.ws.readyState === WebSocket.OPEN)) return;
     initAudio();
     const name = nicknameInput.value.trim() || "슬라임";
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -75,16 +76,19 @@ export function joinGame() {
             state.players[data.player.id] = data.player;
             if (data.player.id !== state.myId) playJoinSound();
         } else if (data.type === "player_moved") {
-            if (state.players[data.id] && data.id !== state.myId) {
-                state.players[data.id].x = data.x;
-                state.players[data.id].y = data.y;
-                state.players[data.id].dir = data.dir;
-                state.players[data.id].moving = data.moving;
-                state.players[data.id].digging = data.digging;
-                state.players[data.id].watering = data.watering;
-                state.players[data.id].chopping = data.chopping;
-                state.players[data.id].boosted = data.boosted;
-                state.players[data.id].held_item = data.held_item;
+            if (state.players[data.id]) {
+                const player = state.players[data.id];
+                if (data.id !== state.myId || data.corrected) {
+                    player.x = data.x;
+                    player.y = data.y;
+                }
+                player.dir = data.dir;
+                player.moving = data.moving;
+                player.digging = data.digging;
+                player.watering = data.watering;
+                player.chopping = data.chopping;
+                player.boosted = data.boosted;
+                player.held_item = data.held_item;
             }
         } else if (data.type === "soil_updated") {
             state.farmlands[data.key] = data.tile;
@@ -219,6 +223,7 @@ export function joinGame() {
             if (state.players[data.id]) {
                 state.players[data.id].chat = data.text;
                 state.players[data.id].chatExpire = Date.now() + 4000;
+                appendChatMessage(state.players[data.id].name, data.text);
                 playChatSound();
             }
         } else if (data.type === "play_youtube") {
@@ -227,6 +232,20 @@ export function joinGame() {
             delete state.players[data.id];
         }
     };
+}
+
+function appendChatMessage(name, text) {
+    const message = document.createElement("div");
+    message.className = "chat-message";
+    const playerName = document.createElement("strong");
+    playerName.textContent = name;
+    const messageText = document.createElement("span");
+    messageText.textContent = text;
+    message.append(playerName, messageText);
+    chatLog.appendChild(message);
+    while (chatLog.childElementCount > 5) {
+        chatLog.firstElementChild.remove();
+    }
 }
 
 export function initJoin() {

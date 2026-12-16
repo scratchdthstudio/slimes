@@ -138,8 +138,8 @@ export function update(dt) {
                 const moveX = (dx / length) * currentSpeed;
                 const moveY = (dy / length) * currentSpeed;
 
-                if (!collidesWithShop(me.x + moveX, me.y)) me.x += moveX;
-                if (!collidesWithShop(me.x, me.y + moveY)) me.y += moveY;
+                if (!collidesWithShop(me.x + moveX, me.y) && !collidesWithPlayer(me.x + moveX, me.y, me.id)) me.x += moveX;
+                if (!collidesWithShop(me.x, me.y + moveY) && !collidesWithPlayer(me.x, me.y + moveY, me.id)) me.y += moveY;
 
                 me.x = Math.max(25, Math.min(WORLD_WIDTH - 25, me.x));
                 me.y = Math.max(30, Math.min(WORLD_HEIGHT - 25, me.y));
@@ -208,6 +208,14 @@ function collidesWithShop(x, y) {
                 return true;
             }
         }
+    }
+    return false;
+}
+
+function collidesWithPlayer(x, y, playerId) {
+    for (const [otherId, player] of Object.entries(state.players)) {
+        if (otherId === playerId) continue;
+        if (Math.hypot(x - player.x, y - player.y) < 30) return true;
     }
     return false;
 }

@@ -1,6 +1,6 @@
 // 키보드 입력 처리
 import { handleDropItem, handleEatBerry, handlePickupItems, handleSpaceInteraction } from "./actions.js";
-import { chatInput, craftModal, loginOverlay, shopModal, ytPlayBtn, ytUrlInput } from "./dom.js";
+import { blueprintNextBtn, blueprintPrevBtn, chatInput, craftModal, loginOverlay, shopModal, ytPlayBtn, ytUrlInput } from "./dom.js";
 import { selectInventorySlot } from "./inventory.js";
 import { stopChoppingMinigame, stopMiningMinigame, stopWateringMinigame } from "./minigames.js";
 import { keys, state } from "./state.js";
@@ -44,7 +44,12 @@ export function initInput() {
         }
 
         // 모달이 열려 있을 때는 게임 조작 차단
-        if (craftModal.style.display === "block" || shopModal.style.display === "block") {
+        if (craftModal.style.display === "block") {
+            if (e.code === "ArrowLeft") blueprintPrevBtn.click();
+            if (e.code === "ArrowRight") blueprintNextBtn.click();
+            return;
+        }
+        if (shopModal.style.display === "block") {
             return;
         }
 

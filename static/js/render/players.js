@@ -71,8 +71,8 @@ export function drawEntitiesSorted() {
 
         if (p.boosted) {
             ctx.save();
-            ctx.strokeStyle = "rgba(255, 107, 129, 0.85)";
-            ctx.lineWidth = 3;
+            ctx.strokeStyle = "rgba(193, 145, 137, 0.7)";
+            ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.ellipse(p.x, p.y + baseH * 0.25, baseW * 0.48 + Math.sin(now / 80) * 3, baseH * 0.2, 0, 0, Math.PI * 2);
             ctx.stroke();
@@ -100,7 +100,7 @@ export function drawEntitiesSorted() {
             if (p.id === state.myId) {
                 const gx = Math.floor(p.x / TILE_SIZE);
                 const gy = Math.floor((p.y + 10) / TILE_SIZE);
-                ctx.strokeStyle = "rgba(255, 234, 167, 0.85)";
+                ctx.strokeStyle = "rgba(190, 163, 119, 0.8)";
                 ctx.lineWidth = 2;
                 ctx.strokeRect(gx * TILE_SIZE + 2, gy * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 
@@ -159,30 +159,53 @@ export function drawEntitiesSorted() {
 
         const displayName = p.boosted ? `🍒${p.name}` : p.name;
         const nameWidth = ctx.measureText(displayName).width + 10;
-        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
-        ctx.fillRect(p.x - nameWidth / 2, nameY - 13, nameWidth, 17);
+        ctx.beginPath();
+        ctx.roundRect(p.x - nameWidth / 2, nameY - 13, nameWidth, 17, 5);
+        ctx.fillStyle = "rgba(83, 62, 43, 0.82)";
+        ctx.fill();
 
-        ctx.fillStyle = p.boosted ? "#ff6b81" : ((p.id === state.myId) ? "#a3cb38" : "#ffffff");
+        ctx.fillStyle = p.boosted ? "#d2a39b" : ((p.id === state.myId) ? "#e5cda8" : "#fff8e9");
         ctx.fillText(displayName, p.x, nameY);
 
         if (p.chat && p.chatExpire && now < p.chatExpire) {
-            ctx.font = "14px 'Malgun Gothic', sans-serif";
-            const textWidth = ctx.measureText(p.chat).width;
-            const boxW = textWidth + 18;
-            const boxH = 26;
+            ctx.font = "13px 'Malgun Gothic', sans-serif";
+            const maxTextWidth = 210;
+            const lines = [];
+            let line = "";
+            for (const character of Array.from(p.chat)) {
+                const nextLine = line + character;
+                if (line && ctx.measureText(nextLine).width > maxTextWidth) {
+                    lines.push(line);
+                    line = character;
+                } else {
+                    line = nextLine;
+                }
+            }
+            if (line) lines.push(line);
+            const textWidth = Math.max(...lines.map(text => ctx.measureText(text).width));
+            const boxW = textWidth + 20;
+            const boxH = lines.length * 17 + 12;
             const boxX = p.x - boxW / 2;
-            const boxY = nameY - 42;
+            const boxY = nameY - boxH - 12;
 
-            ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
-            ctx.fillRect(boxX, boxY, boxW, boxH);
-            ctx.strokeStyle = "#2f3640";
-            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(boxX, boxY, boxW, boxH, 7);
+            ctx.fillStyle = "rgba(250, 243, 226, 0.97)";
+            ctx.fill();
+            ctx.strokeStyle = "#8b7154";
+            ctx.lineWidth = 1;
             ctx.stroke();
 
-            ctx.fillRect(p.x - 3, boxY + boxH, 6, 4);
-
-            ctx.fillStyle = "#1e272e";
-            ctx.fillText(p.chat, p.x, boxY + 18);
+            ctx.fillStyle = "rgba(250, 243, 226, 0.97)";
+            ctx.beginPath();
+            ctx.moveTo(p.x - 4, boxY + boxH - 1);
+            ctx.lineTo(p.x, boxY + boxH + 5);
+            ctx.lineTo(p.x + 4, boxY + boxH - 1);
+            ctx.fill();
+            ctx.fillStyle = "#594735";
+            lines.forEach((text, index) => {
+                ctx.fillText(text, p.x, boxY + 19 + index * 17);
+            });
         }
     }
 }

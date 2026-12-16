@@ -620,3 +620,410 @@
         aspect-ratio: 4 / 3;
     }
     .ui-test-mode #gameCanvas { width: 100%; height: 100%; }
+
+    :root {
+        color-scheme: light;
+        --wood-dark: #71553e;
+        --wood: #9a7958;
+        --wood-light: #c5a77f;
+        --paper: #f3ead8;
+        --paper-light: #fbf6eb;
+        --ink: #594735;
+        --muted: #8a7965;
+        --sage: #8f9b78;
+        --sage-light: #d7ddc5;
+        --line: #d3c3a9;
+        --soft-shadow: 0 5px 16px rgba(67, 49, 32, 0.18);
+    }
+
+    body {
+        background: #e8dfd0;
+        color: var(--ink);
+    }
+    #game-container {
+        box-shadow: 0 12px 36px rgba(67, 49, 32, 0.28);
+        outline: 5px solid #b39a79;
+        outline-offset: -5px;
+        border-radius: 15px;
+        background: #9eaf82;
+    }
+    canvas { background-color: #9eaf82; }
+
+    #login-overlay {
+        background: rgba(83, 66, 48, 0.48);
+        backdrop-filter: blur(2px);
+    }
+    #login-box {
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid #d5c2a4;
+        border-radius: 18px;
+        box-shadow: var(--soft-shadow);
+        padding: 32px;
+    }
+    #login-box h2 { color: var(--wood-dark); }
+    #nickname-input {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--paper-light);
+        color: var(--ink);
+    }
+    #join-btn {
+        background: var(--sage);
+        border-radius: 10px;
+        box-shadow: 0 3px 0 #748163;
+    }
+    #join-btn:hover { background: #818d6c; }
+
+    #time-hud, #survival-hud, #top-left-ui button, #youtube-panel {
+        color: var(--ink);
+        background: rgba(243, 234, 216, 0.94);
+        border: 1px solid rgba(126, 99, 69, 0.25);
+        border-radius: 12px;
+        box-shadow: 0 3px 10px rgba(67, 49, 32, 0.16);
+    }
+    #time-hud { padding: 7px 14px; }
+    #day-text, .hud-label, #hunger-value, #gold-count { color: var(--wood-dark); }
+    #clock-text { color: var(--ink); }
+    .hud-divider { border-color: #cbb99c; }
+    .hunger-pip {
+        border-color: #c39b88;
+        border-radius: 4px;
+        background: #eee0d5;
+    }
+    .hunger-pip.filled { background: #c89b83; }
+    #split-button {
+        border: 1px solid #aeb69a;
+        border-radius: 7px;
+        background: #a6ae8e;
+        color: #fffdf6;
+    }
+    #split-button:disabled {
+        border-color: #d4c9b8;
+        background: #ded5c8;
+        color: #897b68;
+    }
+
+    .action-modal {
+        background: rgba(243, 234, 216, 0.97);
+        border: 1px solid #bba382;
+        border-radius: 14px;
+        color: var(--ink);
+        box-shadow: var(--soft-shadow);
+    }
+    #chopping-modal, #mining-modal { border-color: #bba382; }
+    #watering-title, #chopping-title { color: var(--wood-dark); }
+    #mine-gauge-track, .bar-bg {
+        border: 1px solid #b8a489;
+        border-radius: 7px;
+        background: #e1d6c4;
+    }
+    #mine-target-zone { background: #aab698; }
+    #mine-gauge-cursor { background: #8a7152; box-shadow: none; }
+    .key-badge, #chop-key-box {
+        background: #a88a67;
+        border: 2px solid #ddc9a8;
+        border-radius: 9px;
+        box-shadow: 0 2px 0 #765b3e;
+    }
+    .key-badge.holding, #chop-key-box.hit {
+        background: #879477;
+        border-color: #d4ddc4;
+        box-shadow: 0 1px 0 #765b3e;
+    }
+    #water-bar-fill { background: #9aada2; }
+    #chop-bar-fill { background: #b79a72; }
+    .modal-sub { color: var(--muted); }
+
+    #craft-modal, #shop-modal {
+        border: 2px solid #b79a72;
+        border-radius: 16px;
+        color: var(--ink);
+        background: var(--paper);
+        box-shadow: var(--soft-shadow);
+    }
+    #craft-modal {
+        padding: 16px 18px 24px;
+        overflow: visible;
+    }
+    .craft-header {
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 8px;
+    }
+    .craft-header h3, #shop-modal h3 { color: var(--wood-dark); }
+    #close-craft-btn {
+        border-radius: 8px;
+        background: #b58d72;
+    }
+    .craft-bench {
+        position: relative;
+        margin: 12px 6px 12px;
+        padding: 25px 17px 42px;
+        border: 4px solid #816044;
+        border-radius: 13px;
+        background:
+            repeating-linear-gradient(3deg, transparent 0 16px, rgba(89, 61, 38, 0.08) 17px 18px),
+            linear-gradient(110deg, #c4a27a, #a9825b 48%, #bd9a70);
+        box-shadow: inset 0 2px 5px rgba(255, 244, 222, 0.35), 0 7px 0 #755438, 0 11px 14px rgba(67, 49, 32, 0.2);
+    }
+    .craft-bench::before, .craft-bench::after {
+        content: "";
+        position: absolute;
+        z-index: 0;
+        bottom: -25px;
+        width: 34px;
+        height: 24px;
+        border: 3px solid #755438;
+        border-top: 0;
+        background: linear-gradient(90deg, #896747, #a9825b);
+    }
+    .craft-bench::before { left: 28px; }
+    .craft-bench::after { right: 28px; }
+    .bench-shelf {
+        position: absolute;
+        top: 9px;
+        left: 12%;
+        width: 76%;
+        height: 7px;
+        border: 1px solid #8b6849;
+        border-radius: 5px;
+        background: linear-gradient(#d1b188, #a9825b);
+        box-shadow: 0 2px 0 rgba(92, 63, 39, 0.22);
+    }
+    .bench-stump {
+        position: absolute;
+        top: -18px;
+        right: 24px;
+        display: grid;
+        place-items: center;
+        width: 43px;
+        height: 30px;
+        border: 2px solid #79583b;
+        border-radius: 50%;
+        background: linear-gradient(90deg, #8b6849, #b18b61 50%, #8b6849);
+        box-shadow: 0 3px 0 #755438;
+        z-index: 1;
+    }
+    .bench-stump span {
+        width: 22px;
+        height: 16px;
+        border: 2px solid #94724e;
+        border-radius: 50%;
+        background: #d3b58a;
+        box-shadow: inset 0 0 0 3px #c3a47a;
+    }
+    .bench-shelf, .blueprint-controls { z-index: 1; }
+    .blueprint-carousel { position: relative; z-index: 1; }
+    .bp-card {
+        gap: 9px;
+        padding: 14px;
+        color: var(--ink);
+        background: rgba(250, 246, 235, 0.96);
+        border: 1px solid #d4c2a5;
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(83, 62, 43, 0.12);
+    }
+    .bp-card[hidden] { display: none; }
+    .bp-name { color: var(--wood-dark); }
+    .bp-size {
+        color: #70604c;
+        background: #e6dece;
+        border-radius: 6px;
+    }
+    .bp-desc { color: #756650; }
+    .bp-recipe-grid {
+        background: #e8dfd0;
+        border: 1px solid #d3c3a9;
+        border-radius: 8px;
+    }
+    .bp-cell {
+        color: #786347;
+        background: #f7f1e5;
+        border: 1px dashed #baa789;
+        border-radius: 5px;
+    }
+    .bp-cell.empty {
+        color: #b2a58f;
+        border-color: #d5cbb9;
+        background: #efe9dd;
+    }
+    #select-shop-bp-btn, #select-mine-bp-btn {
+        padding: 9px;
+        color: #fffaf0;
+        background: #8f9b78;
+        border: 1px solid #788566;
+        border-radius: 8px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    #select-shop-bp-btn:hover, #select-mine-bp-btn:hover:not(:disabled) { background: #7f8c6b; }
+    #select-mine-bp-btn:disabled {
+        color: #8a7b67;
+        background: #e2d9ca;
+        border-color: #d1c5b2;
+        cursor: default;
+    }
+    .blueprint-controls {
+        position: absolute;
+        left: 50%;
+        bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        transform: translateX(-50%);
+        color: #fff6e6;
+        font-size: 12px;
+        font-weight: bold;
+    }
+    .blueprint-controls button {
+        width: 30px;
+        height: 27px;
+        color: #fff8eb;
+        background: #8b6849;
+        border: 1px solid #dfc39b;
+        border-radius: 7px;
+        cursor: pointer;
+    }
+
+    #shop-modal { border-width: 2px; padding: 18px; }
+    #shop-modal h3, .shop-section h4 { color: var(--wood-dark); }
+    .shop-wallet {
+        color: var(--wood-dark);
+        background: #e9dfcd;
+        border-radius: 8px;
+    }
+    .shop-section {
+        border: 1px solid #d6c5a9;
+        border-radius: 10px;
+        background: #f8f2e6;
+    }
+    .shop-row { color: var(--ink); }
+    .shop-row small { color: var(--muted); }
+    .shop-row button, #close-shop-btn {
+        color: #fff8eb;
+        background: #947455;
+        border: 1px solid #806342;
+        border-radius: 7px;
+    }
+    .shop-row button:hover:not(:disabled), #close-shop-btn:hover { background: #806342; }
+    .shop-row button:disabled { opacity: 0.55; }
+
+    #inventory-bar {
+        gap: 6px;
+        padding: 7px;
+        border: 1px solid rgba(105, 78, 51, 0.35);
+        border-radius: 12px;
+        background: rgba(125, 93, 62, 0.92);
+        box-shadow: 0 4px 12px rgba(67, 49, 32, 0.22);
+    }
+    .inv-slot {
+        width: 48px;
+        height: 48px;
+        border: 1px solid #c5a77f;
+        border-radius: 8px;
+        background: rgba(241, 229, 208, 0.92);
+    }
+    .inv-slot:hover { border-color: #f1e1c4; }
+    .inv-slot.selected {
+        border-color: #f0dfc0;
+        background: rgba(216, 207, 180, 0.96);
+        transform: translateY(-1px);
+        box-shadow: inset 0 0 0 1px rgba(113, 85, 62, 0.25);
+    }
+    .slot-num { color: #79664f; }
+    .slot-count {
+        color: #594735;
+        text-shadow: 0 1px 1px rgba(255, 250, 239, 0.8);
+    }
+    .slot-label { color: #594735; }
+
+    #youtube-panel {
+        padding: 8px 10px;
+        color: var(--ink);
+        background: rgba(243, 234, 216, 0.94);
+    }
+    #yt-url-input {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--paper-light);
+        color: var(--ink);
+    }
+    #yt-play-btn, #yt-stop-btn {
+        border-radius: 6px;
+        background: #9a7958;
+    }
+    #yt-play-btn:hover, #yt-stop-btn:hover { background: #806342; }
+    #yt-status { color: var(--muted); }
+    #yt-player-wrapper { border-radius: 8px; }
+    #top-left-ui button { cursor: pointer; }
+
+    #chat-bar {
+        width: min(440px, calc(100% - 32px));
+        gap: 0;
+    }
+    #chat-input {
+        padding: 10px 14px;
+        color: var(--ink);
+        background: rgba(243, 234, 216, 0.96);
+        border: 1px solid #bca587;
+        border-radius: 11px;
+        box-shadow: 0 3px 10px rgba(67, 49, 32, 0.18);
+    }
+    #chat-input::placeholder { color: #93816a; }
+    #chat-input:focus {
+        border-color: #988064;
+        background: #fbf6eb;
+        outline: 2px solid rgba(143, 155, 120, 0.35);
+    }
+    #chat-log {
+        position: absolute;
+        bottom: 105px;
+        left: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        width: 270px;
+        max-height: 165px;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 11;
+    }
+    #chat-log:empty { display: none; }
+    .chat-message {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 6px 9px;
+        border: 1px solid rgba(126, 99, 69, 0.18);
+        border-radius: 9px;
+        color: #594735;
+        background: rgba(250, 246, 235, 0.92);
+        box-shadow: 0 2px 6px rgba(67, 49, 32, 0.1);
+        font-size: 11px;
+        overflow-wrap: anywhere;
+    }
+    .chat-message strong {
+        flex: 0 0 auto;
+        color: #806342;
+    }
+
+    #ui-test-panel {
+        color: var(--ink);
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--soft-shadow);
+    }
+    .ui-test-heading strong { color: var(--wood-dark); }
+    .ui-test-heading p, #ui-test-description { color: var(--muted); }
+    .ui-test-screens button, #ui-test-exit {
+        color: var(--ink);
+        background: #e8dfd0;
+        border: 1px solid #cbb99c;
+        border-radius: 7px;
+    }
+    .ui-test-screens button[aria-pressed="true"] {
+        color: #fffaf0;
+        background: #8f9b78;
+        border-color: #788566;
+    }

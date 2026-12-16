@@ -3,6 +3,7 @@ import json
 import uuid
 import random
 import time
+import math
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -33,6 +34,9 @@ TICK_SECONDS = 0.25       # 월드 루프 주기(초)
 HOURS_PER_TICK = 0.025    # 한 틱마다 흐르는 게임 시간(시), 하루 약 4분
 TIME_SYNC_EVERY = 8       # 몇 틱마다 시간 동기화를 보낼지
 GROWTH_INTERVAL_SECONDS = 24
+WORLD_WIDTH = 1600
+WORLD_HEIGHT = 1200
+PLAYER_COLLISION_DISTANCE = 30
 
 # 설계도 요구 조건 (설계도 기준 상대 좌표 dx, dy)
 SHOP_REQUIREMENTS = [
@@ -102,6 +106,30 @@ def is_tile_occupied(gx: int, gy: int) -> bool:
         if bp["gx"] <= gx < bp["gx"] + bp["w"] and bp["gy"] <= gy < bp["gy"] + bp["h"]:
             return True
     return False
+
+
+def is_player_position_free(x: float, y: float, exclude_id: str = None) -> bool:
+    for other_id, player in players.items():
+        if other_id == exclude_id:
+            continue
+        if math.hypot(x - player["x"], y - player["y"]) < PLAYER_COLLISION_DISTANCE:
+            return False
+    return True
+
+
+def find_spawn_position():
+    candidates = [(400, 300)]
+    candidates.extend(
+        (x, y)
+        for y in range(40, WORLD_HEIGHT - 20, 40)
+        for x in range(40, WORLD_WIDTH - 20, 40)
+        if (x, y) != (400, 300)
+    )
+    candidates.sort(key=lambda point: (point[0] - 400) ** 2 + (point[1] - 300) ** 2)
+    for x, y in candidates:
+        if is_player_position_free(x, y):
+            return x, y
+    return 400, 300
 
 
 async def check_blueprint_completion(bp_id: str):
@@ -250,11 +278,12 @@ async def websocket_endpoint(websocket: WebSocket):
 
             if msg_type == "join":
                 # 플레이어 입장 처리
+                spawn_x, spawn_y = find_spawn_position()
                 players[player_id] = {
                     "id": player_id,
                     "name": str(data.get("name", "익명 슬라임"))[:12],
-                    "x": 400,
-                    "y": 300,
+                    "x": spawn_x,
+                    "y": spawn_y,
                     "dir": 0,       # 0: 아래, 1: 위, 2: 왼쪽, 3: 오른쪽
                     "moving": False,
                     "chat": "",
@@ -284,17 +313,30 @@ async def websocket_endpoint(websocket: WebSocket):
                 # 플레이어 위치 및 상태 업데이트
                 if player_id in players:
                     p = players[player_id]
-                    p["x"] = data["x"]
-                    p["y"] = data["y"]
-                    p["dir"] = data["dir"]
-                    p["moving"] = data["moving"]
+                    try:
+                        x = float(data["x"])
+                        y = float(data["y"])
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    if not math.isfinite(x) or not math.isfinite(y):
+                        continue
+                    x = max(25, min(WORLD_WIDTH - 25, x))
+                    y = max(30, min(WORLD_HEIGHT - 25, y))
+                    corrected = not is_player_position_free(x, y, player_id)
+                    if corrected:
+                        x, y = p["x"], p["y"]
+                    p["x"] = x
+                    p["y"] = y
+                    p["dir"] = data.get("dir", p["dir"])
+                    p["moving"] = bool(data.get("moving", False))
                     await broadcast({
                         "type": "player_moved",
                         "id": player_id,
-                        "x": data["x"],
-                        "y": data["y"],
-                        "dir": data["dir"],
-                        "moving": data["moving"],
+                        "x": x,
+                        "y": y,
+                        "dir": p["dir"],
+                        "moving": p["moving"],
+                        "corrected": corrected,
                         "digging": data.get("digging", False),
                         "watering": data.get("watering", False),
                         "chopping": data.get("chopping", False),
