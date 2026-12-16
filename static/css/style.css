@@ -17,9 +17,9 @@
     }
     canvas {
         display: block;
-        background-color: #78b159;
         image-rendering: pixelated;
     }
+    #gameCanvas { background-color: #78b159; }
 
     /* 입장 닉네임 모달 */
     #login-overlay {
@@ -647,7 +647,7 @@
         border-radius: 15px;
         background: #9eaf82;
     }
-    canvas { background-color: #aab99a; }
+    #gameCanvas { background-color: #aab99a; }
 
     #login-overlay {
         background: rgba(83, 66, 48, 0.48);
