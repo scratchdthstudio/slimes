@@ -12,7 +12,7 @@ import { drawEntitiesSorted } from "./render/players.js";
 import { drawWorldAndFarmlands } from "./render/world.js";
 import { camera, state } from "./state.js";
 import { generateWorldTerrain } from "./terrain.js";
-import { initModals } from "./ui.js";
+import { initModals } from "./ui.js?v=blueprint-navigation-1";
 import { update } from "./update.js";
 import { initUiTestMode } from "./ui-test.js";
 import { initYoutube } from "./youtube.js";

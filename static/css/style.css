@@ -812,7 +812,11 @@
         background: #d3b58a;
         box-shadow: inset 0 0 0 3px #c3a47a;
     }
-    .bench-shelf, .blueprint-controls { z-index: 1; }
+    .bench-shelf { z-index: 1; }
+    .blueprint-controls {
+        z-index: 3;
+        pointer-events: auto;
+    }
     .blueprint-carousel { position: relative; z-index: 1; }
     .bp-card {
         gap: 9px;
@@ -876,6 +880,8 @@
         font-weight: bold;
     }
     .blueprint-controls button {
+        position: relative;
+        z-index: 1;
         width: 30px;
         height: 27px;
         color: #fff8eb;

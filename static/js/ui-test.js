@@ -1,5 +1,5 @@
 import { inventory, renderInventoryUI } from "./inventory.js";
-import { renderShopUi, updateTimeHud } from "./ui.js";
+import { renderShopUi, updateTimeHud } from "./ui.js?v=blueprint-navigation-1";
 import { state } from "./state.js";
 
 const screens = {
