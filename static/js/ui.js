@@ -1,17 +1,13 @@
 // 제작대/상점 모달 및 시간 HUD
-import { blueprintNextBtn, blueprintPageLabel, blueprintPrevBtn, buyMineBlueprintBtn, buySaplingBtn, clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, goldCount, hungerPips, hungerValue, selectMineBpBtn, selectShopBpBtn, sellBerryBtn, sellLogBtn, sellStoneBtn, shopBerryCount, shopGoldCount, shopLogCount, shopModal, shopStoneCount, splitButton, sunIcon } from "./dom.js";
+import { buyMineBlueprintBtn, buySaplingBtn, clockText, closeCraftBtn, closeShopBtn, craftModal, dayText, goldCount, hungerPips, hungerValue, selectMineBpBtn, selectShopBpBtn, sellBerryBtn, sellLogBtn, sellStoneBtn, shopBerryCount, shopGoldCount, shopModal, shopStoneCount, splitButton, sunIcon } from "./dom.js";
 import { spawnNotice } from "./effects.js";
 import { addInventoryItem, getAvailableCapacity, inventory, renderInventoryUI } from "./inventory.js";
 import { state } from "./state.js";
-
-let blueprintPage = 0;
 
 export function initModals() {
     closeCraftBtn.addEventListener("click", () => {
         craftModal.style.display = "none";
     });
-    blueprintPrevBtn.addEventListener("click", () => showBlueprintPage(blueprintPage - 1));
-    blueprintNextBtn.addEventListener("click", () => showBlueprintPage(blueprintPage + 1));
 
     selectShopBpBtn.addEventListener("click", () => {
         craftModal.style.display = "none";
@@ -44,16 +40,6 @@ export function initModals() {
     updateSurvivalHud();
     renderCraftUi();
     renderShopUi();
-}
-
-function showBlueprintPage(page) {
-    const pages = Array.from(craftModal.querySelectorAll("[data-blueprint-page]"));
-    blueprintPage = (page + pages.length) % pages.length;
-    pages.forEach((element, index) => {
-        element.hidden = index !== blueprintPage;
-        element.setAttribute("aria-hidden", String(index !== blueprintPage));
-    });
-    blueprintPageLabel.textContent = `${blueprintPage + 1} / ${pages.length}`;
 }
 
 function sellItem(itemId, price, amount) {
